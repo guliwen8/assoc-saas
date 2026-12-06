@@ -16,6 +16,8 @@ import { activitiesRouter } from './routes/activities';
 import { portalRouter } from './routes/portal';
 import { orgRouter } from './routes/org';
 import { marketplaceRouter } from './routes/marketplace';
+import { aiRouter } from './routes/ai';
+import { bridgeRouter } from './routes/bridge';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -64,6 +66,9 @@ app.use('/api/portal', portalRouter(db));
 app.use('/api/org', orgRouter(db));
 // 供需对接（marketplace 模块）
 app.use('/api/marketplace', marketplaceRouter(db));
+// AI 秘书（ai-secretary 模块）
+app.use('/api/ai', aiRouter(db));
+app.use('/api/bridge', bridgeRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

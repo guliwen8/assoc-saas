@@ -8,7 +8,7 @@ const MENU: Array<{ key: string; label: string; roles: Array<Me['role']>; enable
   { key: 'activities', label: '活动管理', roles: ['admin', 'staff'], enabled: true },
   { key: 'portal', label: '协会门户', roles: ['admin', 'staff'], enabled: true },
   { key: 'notifications', label: '消息通知', roles: ['admin', 'staff'], enabled: false },
-  { key: 'org', label: '组织架构', roles: ['admin', 'staff'], enabled: false },
+  { key: 'org', label: '组织架构', roles: ['admin', 'staff'], enabled: true },
   { key: 'marketplace', label: '供需对接', roles: ['admin', 'staff'], enabled: false },
   { key: 'dashboard', label: '数据看板', roles: ['admin'], enabled: true },
   { key: 'ai', label: 'AI 秘书', roles: ['admin', 'staff'], enabled: false },
@@ -19,11 +19,11 @@ export default function AdminLayout({ me, children, onLogout, active, onNav }: {
   children?: ReactNode;
   onLogout: () => void;
   active: string;
-  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal') => void;
+  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org') => void;
 }) {
   const nav = (key: string, enabled: boolean) => {
     if (!enabled) { alert('模块建设中，敬请期待'); return; }
-    if (['home', 'profile', 'members', 'billing', 'dashboard', 'activities', 'portal'].includes(key)) onNav(key as 'home');
+    if (['home', 'profile', 'members', 'billing', 'dashboard', 'activities', 'portal', 'org'].includes(key)) onNav(key as 'home');
   };
 
   return (

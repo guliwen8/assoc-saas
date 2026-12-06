@@ -6,10 +6,11 @@ import Billing from './pages/Billing';
 import Dashboard from './pages/Dashboard';
 import Activities from './pages/Activities';
 import Portal from './pages/Portal';
+import Org from './pages/Org';
 import AdminLayout from './layouts/AdminLayout';
 import { api, type Me } from './api';
 
-type PageKey = 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal';
+type PageKey = 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -47,7 +48,9 @@ export default function App() {
                 ? <Activities />
                 : page === 'portal'
                   ? <Portal />
-                  : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
+                  : page === 'org'
+                    ? <Org />
+                    : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
     </AdminLayout>
   );
 }

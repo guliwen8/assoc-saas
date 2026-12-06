@@ -83,11 +83,26 @@
 - [x] Task 41: 秘书处供需对接界面（代发/审核/下架/删除）接入侧边栏
 - [x] Task 42: 集成测试（待审不可见/staff 读写/跨租户隔离，84 tests 全绿）
 
-# Task List: ai-secretary（AI 秘书）— 进行中（最后一个模块）
+# Task List: ai-secretary（AI 秘书）— 已完成 ✅（9 大模块全部完成）
 
-- [ ] Task 43: ai-secretary 规格与数据模型（知识库/会话/指令记录表）
-- [ ] Task 44: LLM 服务封装（国内 API，DeepSeek/通义，走 .env）
-- [ ] Task 45: 群机器人接入层（自研个人微信协议桥 + 企微回调占位）
-- [ ] Task 46: 三大能力：群内答疑（平台数据）、主动播报、指令查询（欠费名单等）
-- [ ] Task 47: 秘书处 AI 秘书配置界面
-- [ ] Task 48: ai-secretary 集成测试（mock LLM）
+- [x] Task 43: 规格与数据模型（ai_configs/ai_group_bindings/ai_conversations）
+- [x] Task 44: LLM 封装 lib/llm.ts（OpenAI 兼容协议，DeepSeek 默认，未配 key 走 mock）
+- [x] Task 45: 桥接层 /api/bridge（BRIDGE_TOKEN 鉴权，message 收 + broadcast 发）
+- [x] Task 46: 三大能力（指令白名单查询真实数据 / 群内答疑 / 主动播报带限频）
+- [x] Task 47: 秘书处配置界面（开关/人格/群绑定）接入侧边栏
+- [x] Task 48: 集成测试（配置/绑定/鉴权/指令/播报限频，91 tests 全绿）
+
+# 总览：9 大模块全部完成 ✅
+
+已完成模块：platform-core、identity、billing、notifications、dashboard、activities、portal、org-structure、marketplace、ai-secretary
+自动化测试：91 个全绿；前端 admin/super/wx 三个应用均可构建
+
+## 下一步（需人工参与）
+- [ ] 微信支付商户号申请（生产模式真实收款；当前为 mock 支付）
+- [ ] 微信模板消息模板 ID（notifications 生产通道；当前 mock）
+- [ ] 你的自研个人微信机器人按 /api/bridge 协议对接（发群消息 → 收 reply）
+- [ ] LLM_API_KEY 配置（DeepSeek/通义）+ 人格设定
+- [ ] 会员端 wx H5 页面（门户浏览/我的账单/活动列表/申请入会）——wx 前端仍是占位页
+- [ ] 部署 39.108.105.89（Nginx 按子域名分流，与 Atoms 共机）
+- [ ] 企微官方机器人接入（需企微主体，接口已留占位）
+

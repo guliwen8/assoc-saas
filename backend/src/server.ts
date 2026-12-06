@@ -12,6 +12,7 @@ import { membersRouter } from './routes/members';
 import { billingRouter } from './routes/billing';
 import { notificationsRouter } from './routes/notifications';
 import { dashboardRouter } from './routes/dashboard';
+import { activitiesRouter } from './routes/activities';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -52,6 +53,8 @@ app.use('/api/billing', billingRouter(db));
 app.use('/api/notifications', notificationsRouter(db));
 // 数据看板（dashboard 模块）
 app.use('/api/dashboard', dashboardRouter(db));
+// 活动管理（activities 模块）
+app.use('/api/activities', activitiesRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

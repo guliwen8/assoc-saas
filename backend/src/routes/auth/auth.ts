@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import type { User } from '@assoc/shared';
-import { verifyPassword } from '../../lib/password';
+import { verifyPassword, hashPassword } from '../../lib/password';
 import type { DB } from '../../db/db';
 
 /** 用户在 session 中的最小表示 */
@@ -70,6 +70,32 @@ export function authRouter(db: DB): Router {
       return;
     }
     res.json(req.session.user);
+  });
+
+  // 修改密码：验证旧密码，新密码至少 8 位；成功后销毁 session 强制重登
+  r.post('/change-password', (req: Request, res: Response) => {
+    const user = req.session.user;
+    if (!user) {
+      res.status(401).json({ error: 'UNAUTHORIZED' });
+      return;
+    }
+    const { oldPassword, newPassword } = req.body ?? {};
+    if (
+      typeof oldPassword !== 'string' || typeof newPassword !== 'string' ||
+      !oldPassword || newPassword.length < 8
+    ) {
+      res.status(400).json({ error: 'VALIDATION_ERROR' });
+      return;
+    }
+    const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as
+      | { password_hash: string }
+      | undefined;
+    if (!row || !verifyPassword(oldPassword, row.password_hash)) {
+      res.status(401).json({ error: 'INVALID_CREDENTIALS' });
+      return;
+    }
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
+    req.session.destroy(() => res.json({ ok: true }));
   });
 
   return r;

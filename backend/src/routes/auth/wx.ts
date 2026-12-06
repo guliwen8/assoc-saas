@@ -91,6 +91,34 @@ export function wxRouter(db: DB): Router {
     res.json({ openid, bound: !!binding, binding });
   });
 
+  // 微信端提交入会申请（identity 模块）：需微信会话，绑定后申请自动关联 openid
+  r.post('/apply', (req: Request, res: Response) => {
+    const openid = (req.session as any).wxOpenid as string | undefined;
+    if (!openid) {
+      res.status(401).json({ error: 'UNAUTHORIZED' });
+      return;
+    }
+    const { tenantId, name, phone, company, title } = req.body ?? {};
+    if (
+      typeof tenantId !== 'string' || !tenantId ||
+      typeof name !== 'string' || !name.trim() ||
+      typeof phone !== 'string' || !phone.trim()
+    ) {
+      res.status(400).json({ error: 'VALIDATION_ERROR' });
+      return;
+    }
+    const tenant = db.prepare('SELECT id FROM tenants WHERE id = ? AND status = ?').get(tenantId, 'active');
+    if (!tenant) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    const id = crypto.randomUUID();
+    db.prepare(
+      "INSERT INTO membership_applications (id, tenant_id, name, phone, company, title, status, wx_openid) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
+    ).run(id, tenantId, name.trim(), phone.trim(), company ?? null, title ?? null, openid);
+    res.status(201).json({ ok: true, id });
+  });
+
   return r;
 }
 

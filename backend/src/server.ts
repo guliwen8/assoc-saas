@@ -7,7 +7,8 @@ import { seedSuperAdmin } from './db/seed';
 import { authRouter } from './routes/auth/auth';
 import { wxRouter } from './routes/auth/wx';
 import { requireTenantContext } from './middleware/tenant';
-import { tenantsRouter, demoMembersRouter } from './routes/admin/tenants';
+import { tenantsRouter } from './routes/admin/tenants';
+import { membersRouter } from './routes/members';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -40,8 +41,8 @@ app.use('/api', requireTenantContext(db));
 
 // 平台超管：租户管理
 app.use('/api/tenants', tenantsRouter(db));
-// 占位示例：租户内业务路由（identity 模块将替换为真实会员台账）
-app.use('/api/members', demoMembersRouter(db));
+// 会员台账（identity 模块）
+app.use('/api/members', membersRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

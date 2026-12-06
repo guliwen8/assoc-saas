@@ -53,9 +53,17 @@
 - [x] Task 25: 看板界面（陶土橙统计卡+趋势柱图）接入侧边栏
 - [x] Task 26: 集成测试（58 tests 全绿）
 
-# Task List: activities（活动管理）— 进行中
+# Task List: activities（活动管理）— 后端+秘书处界面已完成 ✅
 
-- [ ] Task 27: activities 规格与数据模型（活动/报名/签到表）
-- [ ] Task 28: 活动 CRUD API + 报名/签到接口
-- [ ] Task 29: 秘书处活动管理界面 + 会员端活动页
-- [ ] Task 30: activities 集成测试
+- [x] Task 27: 规格与数据模型（活动/报名表，事务内防超卖）
+- [x] Task 28: 活动 CRUD API + 报名/取消/签到接口（staff=rw 复验）
+- [x] Task 29: 秘书处活动管理界面（发布/名单/签到/取消）接入侧边栏
+- [x] Task 30: 集成测试（报名/满员/重复/隔离，64 tests 全绿）
+- [ ] 待办: 会员端 wx 前端活动页（归入 wx 端统一任务）；照片墙上传（V1.1）
+
+# Task List: portal（协会门户）— 进行中
+
+- [ ] Task 31: portal 规格与数据模型（门户内容表：简介/动态/公告）
+- [ ] Task 32: 门户内容管理 API（admin 读写、staff 只读）
+- [ ] Task 33: 会员端 H5 门户页（公众号内展示）
+- [ ] Task 34: portal 集成测试

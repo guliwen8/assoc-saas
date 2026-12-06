@@ -47,8 +47,15 @@
 - [x] Task 23: 集成测试（模板渲染/staff 只读/催缴闭环，55 tests 全绿）
 - [ ] 待办: 微信模板消息需服务号模板 ID（外部流程，需用户提供）
 
-# Task List: dashboard（数据看板）— 进行中
+# Task List: dashboard（数据看板）— 已完成 ✅
 
-- [ ] Task 24: dashboard 规格与统计 API（收缴率/会员增长/活动数据聚合）
-- [ ] Task 25: 看板界面（陶土橙风格统计卡+趋势图）
-- [ ] Task 26: dashboard 集成测试
+- [x] Task 24: 规格与统计 API（总览/近6月趋势，staff 403，隔离复验）
+- [x] Task 25: 看板界面（陶土橙统计卡+趋势柱图）接入侧边栏
+- [x] Task 26: 集成测试（58 tests 全绿）
+
+# Task List: activities（活动管理）— 进行中
+
+- [ ] Task 27: activities 规格与数据模型（活动/报名/签到表）
+- [ ] Task 28: 活动 CRUD API + 报名/签到接口
+- [ ] Task 29: 秘书处活动管理界面 + 会员端活动页
+- [ ] Task 30: activities 集成测试

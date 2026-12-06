@@ -29,11 +29,19 @@
 - [x] Task 12: 微信绑定关联会员档案（审批通过自动关联 member_id）
 - [x] Task 13: identity 集成测试（隔离+矩阵复验，44 tests 全绿）
 
-# Task List: billing（会费收缴）— 进行中
+# Task List: billing（会费收缴）— 后端+秘书处界面已完成 ✅
 
-- [ ] Task 14: billing 规格与数据模型（费项/账单/缴款记录表）
-- [ ] Task 15: 账单生成与列表 API（admin 读写、staff 不可见）
-- [ ] Task 16: 微信支付下单/回调（生产模式）+ 模拟支付（开发模式）
-- [ ] Task 17: 催缴与对账（催缴通知接 notifications、对账单导出占位）
-- [ ] Task 18: 秘书处会费管理界面 + 会员端缴费页
-- [ ] Task 19: billing 集成测试（隔离+矩阵复验，staff 不可见会费）
+- [x] Task 14: billing 规格与数据模型（费项/账单/催缴记录表，金额以分存整数）
+- [x] Task 15: 账单生成与列表 API（admin 读写、staff 403）
+- [x] Task 16: 支付接口（mock 模式闭环已测；生产模式微信支付 JSAPI 留 TODO，待商户号）
+- [x] Task 17: 催缴记录生成（通道占位，接 notifications 后真实发送）
+- [x] Task 18: 秘书处会费管理界面（统计卡/费项/批量账单/催缴）；会员端缴费页待 wx 前端任务
+- [x] Task 19: billing 集成测试（staff 不可见、他人不能代付，50 tests 全绿）
+- [ ] 待办: 微信支付商户号申请（外部流程，需用户操作）；会员端 wx 前端缴费页
+
+# Task List: notifications（消息通知）— 下一个模块
+
+- [ ] Task 20: notifications 规格与数据模型（通知模板/发送记录）
+- [ ] Task 21: 站内通知 + 微信模板消息（生产模式）/模拟通道（开发模式）
+- [ ] Task 22: 与 billing 催缴打通（真实发送通道）
+- [ ] Task 23: notifications 集成测试

@@ -16,8 +16,12 @@ declare module 'express-serve-static-core' {
   }
 }
 
-/** 无需租户上下文的白名单前缀 */
-const WHITELIST = ['/api/auth/login', '/api/auth/logout', '/api/auth/me', '/health', '/api/auth/wx'];
+/**
+ * 无需租户上下文的白名单前缀。
+ * 注意：本中间件挂载于 app.use('/api', ...)，req.path 不含 '/api' 前缀，
+ * 故业务路径写作 '/billing/...'；'/api/auth/...' 等完整前缀条目仅供健康检查等绝对匹配使用。
+ */
+const WHITELIST = ['/api/auth/login', '/api/auth/logout', '/api/auth/me', '/health', '/api/auth/wx', '/billing/my-bills', '/billing/pay'];
 
 export function requireTenantContext(db: DB) {
   return (req: Request, res: Response, next: NextFunction) => {

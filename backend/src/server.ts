@@ -9,6 +9,7 @@ import { wxRouter } from './routes/auth/wx';
 import { requireTenantContext } from './middleware/tenant';
 import { tenantsRouter } from './routes/admin/tenants';
 import { membersRouter } from './routes/members';
+import { billingRouter } from './routes/billing';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -43,6 +44,8 @@ app.use('/api', requireTenantContext(db));
 app.use('/api/tenants', tenantsRouter(db));
 // 会员台账（identity 模块）
 app.use('/api/members', membersRouter(db));
+// 会费收缴（billing 模块）
+app.use('/api/billing', billingRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

@@ -1,0 +1,205 @@
+import { Router, type Request, type Response } from 'express';
+import crypto from 'node:crypto';
+import { requirePermission } from '../middleware/rbac';
+import { tenantIdOf } from '../middleware/tenant';
+import type { DB } from '../db/db';
+
+/**
+ * 会费收缴 API（billing 模块，模块名 billing）。
+ * 矩阵：superadmin/admin 读写，staff 完全不可见（403）。
+ * 金额一律以"分"为单位的整数。
+ */
+export function billingRouter(db: DB): Router {
+  const r = Router();
+
+  // ============ 费项 ============
+
+  // 费项列表
+  r.get('/fee-items', requirePermission(false), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const rows = db.prepare(
+      'SELECT id, name, year, amount_regular, amount_director, amount_vice, status, created_at FROM fee_items WHERE tenant_id = ? ORDER BY year DESC, created_at DESC'
+    ).all(tenantId);
+    res.json(rows);
+  });
+
+  // 创建费项
+  r.post('/fee-items', requirePermission(true), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const { name, year, amountRegular, amountDirector, amountVice } = req.body ?? {};
+    if (
+      typeof name !== 'string' || !name.trim() ||
+      !Number.isInteger(year) ||
+      !Number.isInteger(amountRegular) || amountRegular <= 0 ||
+      !Number.isInteger(amountDirector) || amountDirector <= 0 ||
+      !Number.isInteger(amountVice) || amountVice <= 0
+    ) {
+      res.status(400).json({ error: 'VALIDATION_ERROR' });
+      return;
+    }
+    const id = crypto.randomUUID();
+    try {
+      db.prepare(
+        "INSERT INTO fee_items (id, tenant_id, name, year, amount_regular, amount_director, amount_vice, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'active')"
+      ).run(id, tenantId, name.trim(), year, amountRegular, amountDirector, amountVice);
+    } catch {
+      res.status(409).json({ error: 'VALIDATION_ERROR', detail: 'FEE_ITEM_DUPLICATED' });
+      return;
+    }
+    res.status(201).json({ id });
+  });
+
+  // ============ 账单 ============
+
+  // 账单列表（可按费项/状态过滤）
+  r.get('/bills', requirePermission(false), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const { feeItemId, status } = req.query as { feeItemId?: string; status?: string };
+    let sql = `SELECT b.id, b.amount, b.status, b.paid_at, b.pay_method, m.name AS member_name, m.level, f.name AS fee_item_name
+               FROM bills b
+               JOIN members m ON m.id = b.member_id
+               JOIN fee_items f ON f.id = b.fee_item_id
+               WHERE b.tenant_id = ?`;
+    const params: unknown[] = [tenantId];
+    if (feeItemId) { sql += ' AND b.fee_item_id = ?'; params.push(feeItemId); }
+    if (status) { sql += ' AND b.status = ?'; params.push(status); }
+    sql += ' ORDER BY b.created_at DESC';
+    res.json(db.prepare(sql).all(...params));
+  });
+
+  // 批量生成账单：按费项给所有 active 会员按等级生成
+  r.post('/bills/generate', requirePermission(true), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const { feeItemId } = req.body ?? {};
+    if (typeof feeItemId !== 'string' || !feeItemId) {
+      res.status(400).json({ error: 'VALIDATION_ERROR' });
+      return;
+    }
+    const feeItem = db.prepare('SELECT * FROM fee_items WHERE id = ? AND tenant_id = ? AND status = ?')
+      .get(feeItemId, tenantId, 'active') as
+      | { id: string; amount_regular: number; amount_director: number; amount_vice: number }
+      | undefined;
+    if (!feeItem) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    const members = db.prepare("SELECT id, level FROM members WHERE tenant_id = ? AND status = 'active'").all(tenantId) as
+      Array<{ id: string; level: string }>;
+    const insert = db.prepare(
+      "INSERT INTO bills (id, tenant_id, fee_item_id, member_id, amount, status) VALUES (?, ?, ?, ?, ?, 'pending')"
+    );
+    let created = 0;
+    db.transaction(() => {
+      for (const m of members) {
+        const amount =
+          m.level === 'vice_president' ? feeItem.amount_vice :
+          m.level === 'director' ? feeItem.amount_director :
+          feeItem.amount_regular;
+        const info = insert.run(crypto.randomUUID(), tenantId, feeItemId, m.id, amount);
+        if (info.changes > 0) created++;
+      }
+    })();
+    res.status(201).json({ created });
+  });
+
+  // 作废账单
+  r.post('/bills/:id/void', requirePermission(true), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const info = db.prepare("UPDATE bills SET status = 'void' WHERE id = ? AND tenant_id = ? AND status = 'pending'")
+      .run(req.params.id, tenantId);
+    if (info.changes === 0) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  // ============ 支付 ============
+
+  // 会员端：我的账单（微信会话自证身份，不走租户上下文与 RBAC）
+  r.get('/my-bills', (req: Request, res: Response) => {
+    const openid = (req.session as any).wxOpenid as string | undefined;
+    if (!openid) {
+      res.status(401).json({ error: 'UNAUTHORIZED' });
+      return;
+    }
+    const binding = db.prepare('SELECT tenant_id, member_id FROM wx_bindings WHERE openid = ?').get(openid) as
+      | { tenant_id: string; member_id: string | null }
+      | undefined;
+    if (!binding || !binding.member_id) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    const rows = db.prepare(
+      `SELECT b.id, b.amount, b.status, f.name AS fee_item_name, f.year AS due_year
+       FROM bills b JOIN fee_items f ON f.id = b.fee_item_id
+       WHERE b.tenant_id = ? AND b.member_id = ? AND b.status IN ('pending','paid')
+       ORDER BY b.created_at DESC`
+    ).all(binding.tenant_id, binding.member_id);
+    res.json(rows);
+  });
+
+  // 发起支付：mock 模式直接落账；生产模式返回微信 JSAPI 下单参数（联调时实现）
+  // 独立路径 /pay/:billId：会员端走微信会话自证身份（白名单内，不走 RBAC）
+  r.post('/pay/:billId', (req: Request, res: Response) => {
+    const openid = (req.session as any).wxOpenid as string | undefined;
+    if (!openid) {
+      res.status(401).json({ error: 'UNAUTHORIZED' });
+      return;
+    }
+    const binding = db.prepare('SELECT tenant_id, member_id FROM wx_bindings WHERE openid = ?').get(openid) as
+      | { tenant_id: string; member_id: string | null }
+      | undefined;
+    if (!binding || !binding.member_id) {
+      res.status(403).json({ error: 'FORBIDDEN' });
+      return;
+    }
+    const bill = db.prepare("SELECT * FROM bills WHERE id = ? AND tenant_id = ? AND member_id = ? AND status = 'pending'")
+      .get(req.params.billId, binding.tenant_id, binding.member_id) as { id: string; amount: number } | undefined;
+    if (!bill) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    if (process.env.WX_MOCK === '1' || !process.env.WXPAY_MCHID) {
+      // 开发/测试：模拟支付成功
+      db.prepare("UPDATE bills SET status = 'paid', paid_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), pay_method = 'mock' WHERE id = ?")
+        .run(bill.id);
+      res.json({ ok: true, method: 'mock' });
+      return;
+    }
+    // 生产模式：微信支付 JSAPI 下单（v3 接口，商户证书/密钥走 .env；联调阶段实现并验签）
+    // TODO(生产联调): POST /v3/pay/transactions/jsapi → prepay_id → 前端 wx.chooseWXPay
+    res.status(501).json({ error: 'NOT_IMPLEMENTED', detail: 'WXPAY_PRODUCTION_PENDING' });
+  });
+
+  // ============ 催缴与统计 ============
+
+  // 催缴：对超期待缴账单生成催缴记录（通道占位，notifications 模块接入后真实发送）
+  r.post('/dunning/run', requirePermission(true), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const pending = db.prepare("SELECT id FROM bills WHERE tenant_id = ? AND status = 'pending'").all(tenantId) as Array<{ id: string }>;
+    const insert = db.prepare("INSERT INTO dunning_notices (id, tenant_id, bill_id, channel) VALUES (?, ?, ?, 'placeholder')");
+    let sent = 0;
+    db.transaction(() => {
+      for (const b of pending) { insert.run(crypto.randomUUID(), tenantId, b.id); sent++; }
+    })();
+    res.json({ sent });
+  });
+
+  // 收缴统计：应收/实收/欠收
+  r.get('/stats', requirePermission(false), (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const row = db.prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN status != 'void' THEN amount END), 0) AS receivable,
+         COALESCE(SUM(CASE WHEN status = 'paid' THEN amount END), 0) AS received,
+         COALESCE(SUM(CASE WHEN status = 'pending' THEN amount END), 0) AS outstanding,
+         COUNT(CASE WHEN status = 'paid' THEN 1 END) AS paid_count,
+         COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pending_count
+       FROM bills WHERE tenant_id = ?`
+    ).get(tenantId) as Record<string, number>;
+    res.json(row);
+  });
+
+  return r;
+}

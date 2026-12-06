@@ -14,6 +14,7 @@ import { notificationsRouter } from './routes/notifications';
 import { dashboardRouter } from './routes/dashboard';
 import { activitiesRouter } from './routes/activities';
 import { portalRouter } from './routes/portal';
+import { orgRouter } from './routes/org';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -58,6 +59,8 @@ app.use('/api/dashboard', dashboardRouter(db));
 app.use('/api/activities', activitiesRouter(db));
 // 协会门户（portal 模块）
 app.use('/api/portal', portalRouter(db));
+// 组织架构（org-structure 模块）
+app.use('/api/org', orgRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

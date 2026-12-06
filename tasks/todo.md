@@ -76,9 +76,18 @@
 - [x] Task 37: 秘书处组织架构界面（创建/挂接/删除）接入侧边栏
 - [x] Task 38: 集成测试（环检测/隔离/staff 只读，79 tests 全绿）
 
-# Task List: marketplace（供需对接）— 进行中
+# Task List: marketplace（供需对接）— 已完成 ✅
 
-- [ ] Task 39: marketplace 规格与数据模型（会员企业名录 + 商机发布表）
-- [ ] Task 40: 企业名录与商机 API（发布/浏览/下架）
-- [ ] Task 41: 秘书处供需对接管理界面
-- [ ] Task 42: marketplace 集成测试
+- [x] Task 39: 规格与数据模型（商机表，默认待审、过审才公开）
+- [x] Task 40: 商机 API（会员发布/秘书处代发/审核/下架/企业名录/公开隔离）
+- [x] Task 41: 秘书处供需对接界面（代发/审核/下架/删除）接入侧边栏
+- [x] Task 42: 集成测试（待审不可见/staff 读写/跨租户隔离，84 tests 全绿）
+
+# Task List: ai-secretary（AI 秘书）— 进行中（最后一个模块）
+
+- [ ] Task 43: ai-secretary 规格与数据模型（知识库/会话/指令记录表）
+- [ ] Task 44: LLM 服务封装（国内 API，DeepSeek/通义，走 .env）
+- [ ] Task 45: 群机器人接入层（自研个人微信协议桥 + 企微回调占位）
+- [ ] Task 46: 三大能力：群内答疑（平台数据）、主动播报、指令查询（欠费名单等）
+- [ ] Task 47: 秘书处 AI 秘书配置界面
+- [ ] Task 48: ai-secretary 集成测试（mock LLM）

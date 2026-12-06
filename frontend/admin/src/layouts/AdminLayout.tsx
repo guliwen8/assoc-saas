@@ -5,7 +5,7 @@ import type { Me } from '../api';
 const MENU: Array<{ key: string; label: string; roles: Array<Me['role']>; enabled: boolean }> = [
   { key: 'members', label: '会员管理', roles: ['admin', 'staff'], enabled: true },
   { key: 'billing', label: '会费收缴', roles: ['admin'], enabled: true },
-  { key: 'activities', label: '活动管理', roles: ['admin', 'staff'], enabled: false },
+  { key: 'activities', label: '活动管理', roles: ['admin', 'staff'], enabled: true },
   { key: 'portal', label: '协会门户', roles: ['admin', 'staff'], enabled: false },
   { key: 'notifications', label: '消息通知', roles: ['admin', 'staff'], enabled: false },
   { key: 'org', label: '组织架构', roles: ['admin', 'staff'], enabled: false },
@@ -19,11 +19,11 @@ export default function AdminLayout({ me, children, onLogout, active, onNav }: {
   children?: ReactNode;
   onLogout: () => void;
   active: string;
-  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard') => void;
+  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities') => void;
 }) {
   const nav = (key: string, enabled: boolean) => {
     if (!enabled) { alert('模块建设中，敬请期待'); return; }
-    if (key === 'home' || key === 'profile' || key === 'members' || key === 'billing' || key === 'dashboard') onNav(key);
+    if (key === 'home' || key === 'profile' || key === 'members' || key === 'billing' || key === 'dashboard' || key === 'activities') onNav(key);
   };
 
   return (

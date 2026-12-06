@@ -132,7 +132,7 @@ export function activitiesRouter(db: DB): Router {
     if (!activity) { res.status(404).json({ error: 'NOT_FOUND' }); return; }
 
     try {
-      let result: { ok: true } | { ok: false; error: string };
+      let result: { ok: true } | { ok: false; error: string } = { ok: false, error: 'UNKNOWN' };
       db.transaction(() => {
         const dup = db.prepare("SELECT id FROM activity_registrations WHERE activity_id = ? AND member_id = ? AND status != 'cancelled'")
           .get(activity.id, binding.member_id);

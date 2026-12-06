@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type DB = Database.Database;
+export type DB = InstanceType<typeof Database>;
 
 export function openDb(dbPath?: string): DB {
   const file = dbPath ?? process.env.DB_PATH ?? path.resolve(__dirname, '../../data/assoc.db');

@@ -1,8 +1,19 @@
+import { useEffect, useState } from 'react';
+import Login from './pages/Login';
+import TenantList from './pages/TenantList';
+import { api } from './api';
+
 export default function App() {
-  return (
-    <div style={{ padding: 24 }}>
-      <h1>商协会云 · 平台超管后台</h1>
-      <p>骨架已就绪，租户管理在 Task 6 实现。</p>
-    </div>
-  );
+  const [loading, setLoading] = useState(true);
+  const [authed, setAuthed] = useState(false);
+
+  useEffect(() => {
+    api('/api/auth/me')
+      .then(() => setAuthed(true))
+      .catch(() => setAuthed(false))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div style={{ padding: 24, color: '#5b3a1e' }}>加载中…</div>;
+  return authed ? <TenantList /> : <Login />;
 }

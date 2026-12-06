@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
 import Members from './pages/Members';
+import Billing from './pages/Billing';
 import AdminLayout from './layouts/AdminLayout';
 import { api, type Me } from './api';
 
-type PageKey = 'home' | 'profile' | 'members';
+type PageKey = 'home' | 'profile' | 'members' | 'billing';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -35,7 +36,9 @@ export default function App() {
         ? <Profile onDone={() => { setMe(null); setPage('home'); }} />
         : page === 'members'
           ? <Members />
-          : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
+          : page === 'billing'
+            ? <Billing />
+            : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
     </AdminLayout>
   );
 }

@@ -8,10 +8,11 @@ import Activities from './pages/Activities';
 import Portal from './pages/Portal';
 import Org from './pages/Org';
 import Marketplace from './pages/Marketplace';
+import AiSecretary from './pages/AiSecretary';
 import AdminLayout from './layouts/AdminLayout';
 import { api, type Me } from './api';
 
-type PageKey = 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace';
+type PageKey = 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace' | 'ai';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,9 @@ export default function App() {
                     ? <Org />
                     : page === 'marketplace'
                       ? <Marketplace />
-                      : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
+                      : page === 'ai'
+                        ? <AiSecretary />
+                        : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
     </AdminLayout>
   );
 }

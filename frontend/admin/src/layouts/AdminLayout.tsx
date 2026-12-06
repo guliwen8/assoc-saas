@@ -11,7 +11,7 @@ const MENU: Array<{ key: string; label: string; roles: Array<Me['role']>; enable
   { key: 'org', label: '组织架构', roles: ['admin', 'staff'], enabled: true },
   { key: 'marketplace', label: '供需对接', roles: ['admin', 'staff'], enabled: true },
   { key: 'dashboard', label: '数据看板', roles: ['admin'], enabled: true },
-  { key: 'ai', label: 'AI 秘书', roles: ['admin', 'staff'], enabled: false },
+  { key: 'ai', label: 'AI 秘书', roles: ['admin', 'staff'], enabled: true },
 ];
 
 export default function AdminLayout({ me, children, onLogout, active, onNav }: {
@@ -19,11 +19,11 @@ export default function AdminLayout({ me, children, onLogout, active, onNav }: {
   children?: ReactNode;
   onLogout: () => void;
   active: string;
-  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace') => void;
+  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace' | 'ai') => void;
 }) {
   const nav = (key: string, enabled: boolean) => {
     if (!enabled) { alert('模块建设中，敬请期待'); return; }
-    if (['home', 'profile', 'members', 'billing', 'dashboard', 'activities', 'portal', 'org', 'marketplace'].includes(key)) onNav(key as 'home');
+    if (['home', 'profile', 'members', 'billing', 'dashboard', 'activities', 'portal', 'org', 'marketplace', 'ai'].includes(key)) onNav(key as 'home');
   };
 
   return (

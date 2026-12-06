@@ -1,0 +1,61 @@
+# 商协会云 SaaS — Nginx 配置示例
+# 与 Atoms 共机（39.108.105.89）时，按子域名分流，不影响 atoms.avandaai.com
+#
+# 放置位置：/etc/nginx/conf.d/assoc-saas.conf
+# 证书：先用 certbot 申请，或用已有证书路径
+
+# ---------- 秘书处后台 + 会员端 H5（主站）----------
+server {
+    listen 80;
+    server_name assoc.avandaai.com;      # 替换为你的域名
+
+    # 证书配置启用后（certbot 会自动改写）
+    # return 301 https://$host$request_uri;
+
+    root /var/www/assoc-saas/dist;
+    index index.html;
+
+    # 前端静态资源
+    location / {
+        try_files $uri $uri/ /index.html;   # SPA 路由回退
+    }
+
+    # 后端 API 反代
+    location /api/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # 微信网页授权回调需要可达（与后端同一路径即可）
+    location /health {
+        proxy_pass http://127.0.0.1:3000;
+    }
+
+    client_max_body_size 10m;
+}
+
+# ---------- 平台超管后台（独立子域，便于限制访问）----------
+server {
+    listen 80;
+    server_name assoc-admin.avandaai.com;   # 替换为你的域名
+
+    root /var/www/assoc-saas/dist-super;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+    location /api/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # 建议：超管后台限制来源 IP（按需开启）
+    # allow 1.2.3.4;
+    # deny all;
+}

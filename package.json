@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "npm run dev --workspace backend & npm run dev --workspace frontend/admin",
     "build": "npm run build --workspace shared && npm run build --workspace backend && npm run build --workspace frontend/admin && npm run build --workspace frontend/super && npm run build --workspace frontend/wx",
+    "start": "npm run start --workspace backend",
     "test": "npm test --workspace backend",
     "test:coverage": "npm run test:coverage --workspace backend",
     "lint": "npm run lint --workspace backend && npm run lint --workspace frontend/admin",

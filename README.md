@@ -78,6 +78,32 @@ curl -X POST http://<host>/api/bridge/broadcast \
 
 群需先在秘书处后台「AI 秘书」页绑定（群 ID 与租户映射）。LLM 未配置 `LLM_API_KEY` 时为演示模式。
 
+## 部署到阿里云（与 Atoms 共机 39.108.105.89）
+
+```bash
+# 1. 代码放到服务器
+git clone https://github.com/guliwen8/assoc-saas.git /var/www/assoc-saas
+cd /var/www/assoc-saas
+
+# 2. 配置环境变量
+cp backend/.env.example backend/.env && vi backend/.env   # 必改 SESSION_SECRET、BRIDGE_TOKEN、SUPER_ADMIN_PASSWORD
+
+# 3. 装 systemd 服务并启动
+sudo cp deploy/assoc-saas.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now assoc-saas
+
+# 4. Nginx 按子域名分流（不改 Atoms 现有配置）
+sudo cp deploy/nginx.conf.example /etc/nginx/conf.d/assoc-saas.conf
+sudo vi /etc/nginx/conf.d/assoc-saas.conf     # 改 server_name 为你的域名
+sudo nginx -t && sudo systemctl reload nginx
+
+# 5. 后续发布：拉代码后跑一键脚本
+./deploy/deploy.sh
+```
+
+端口规划：后端 `127.0.0.1:3000`，秘书处后台 `assoc.你的域名`，超管后台 `assoc-admin.你的域名`。
+会员端 H5 挂在 `assoc.你的域名/wx/` 或独立子域，公众号菜单链接携带 `?tenantId=<协会ID>`。
+
 ## 文档
 
 - `spec/capability-map.md`：能力地图与构建顺序

@@ -61,9 +61,17 @@
 - [x] Task 30: 集成测试（报名/满员/重复/隔离，64 tests 全绿）
 - [ ] 待办: 会员端 wx 前端活动页（归入 wx 端统一任务）；照片墙上传（V1.1）
 
-# Task List: portal（协会门户）— 进行中
+# Task List: portal（协会门户）— 后端+秘书处界面已完成 ✅
 
-- [ ] Task 31: portal 规格与数据模型（门户内容表：简介/动态/公告）
-- [ ] Task 32: 门户内容管理 API（admin 读写、staff 只读）
-- [ ] Task 33: 会员端 H5 门户页（公众号内展示）
-- [ ] Task 34: portal 集成测试
+- [x] Task 31: 规格与数据模型（简介/动态/公告表，置顶排序）
+- [x] Task 32: 内容管理 API（admin 读写、staff 只读、公开浏览白名单隔离）
+- [x] Task 33: 秘书处门户管理界面接入侧边栏（会员端 H5 浏览页归 wx 端统一任务）
+- [x] Task 34: 集成测试（公开隔离/停用拦截/staff 只读，71 tests 全绿）
+- [ ] 待办: 会员端 H5 门户浏览页（归 wx 端统一任务）；富文本/图片（V1.1）
+
+# Task List: org-structure（组织架构）— 进行中
+
+- [ ] Task 35: org-structure 规格与数据模型（理事会/分会/层级表）
+- [ ] Task 36: 架构管理 API（树形读取、成员挂接）
+- [ ] Task 37: 秘书处组织架构界面
+- [ ] Task 38: org-structure 集成测试

@@ -33,7 +33,7 @@ export async function loginAs(app: Express, username: string, password: string):
 
 /** 通过 API 建协会（超管） */
 export async function apiCreateTenant(app: Express, cookie: string, name: string): Promise<Record<string, unknown>> {
-  const res = await supertest(app).post('/api/admin/tenants').set('Cookie', cookie).send({ name });
+  const res = await supertest(app).post('/api/tenants').set('Cookie', cookie).send({ name });
   if (res.status !== 201) throw new Error(`create tenant failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body as Record<string, unknown>;
 }

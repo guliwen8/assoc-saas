@@ -1,16 +1,17 @@
 import 'dotenv/config';
 import express from 'express';
 import session from 'express-session';
-import path from 'node:path';
 import { openDb } from './db/db';
 import { runMigrations } from './db/migrate';
 import { seedSuperAdmin } from './db/seed';
 import { authRouter } from './routes/auth/auth';
+import { requireTenantContext } from './middleware/tenant';
+import { tenantsRouter, demoMembersRouter } from './routes/admin/tenants';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
 
-// 数据库：启动时迁移 + 种子（测试环境用内存库由测试注入，此处生产/开发路径）
+// 数据库：启动时迁移 + 种子（测试用内存库由测试自行注入）
 const db = openDb(process.env.DB_PATH);
 runMigrations(db);
 seedSuperAdmin(db);
@@ -31,6 +32,14 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter(db));
+
+// 全局租户上下文：此后所有 /api 业务路由必须带有效租户会话
+app.use('/api', requireTenantContext(db));
+
+// 平台超管：租户管理
+app.use('/api/tenants', tenantsRouter(db));
+// 占位示例：租户内业务路由（identity 模块将替换为真实会员台账）
+app.use('/api/members', demoMembersRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

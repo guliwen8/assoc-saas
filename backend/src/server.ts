@@ -10,6 +10,7 @@ import { requireTenantContext } from './middleware/tenant';
 import { tenantsRouter } from './routes/admin/tenants';
 import { membersRouter } from './routes/members';
 import { billingRouter } from './routes/billing';
+import { notificationsRouter } from './routes/notifications';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
@@ -46,6 +47,8 @@ app.use('/api/tenants', tenantsRouter(db));
 app.use('/api/members', membersRouter(db));
 // 会费收缴（billing 模块）
 app.use('/api/billing', billingRouter(db));
+// 消息通知（notifications 模块）
+app.use('/api/notifications', notificationsRouter(db));
 
 app.listen(PORT, () => {
   console.log(`backend listening on :${PORT}`);

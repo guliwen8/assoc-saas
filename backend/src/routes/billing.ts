@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
 import { requirePermission } from '../middleware/rbac';
 import { tenantIdOf } from '../middleware/tenant';
+import { sendNotification } from '../lib/notify';
 import type { DB } from '../db/db';
 
 /**
@@ -174,16 +175,33 @@ export function billingRouter(db: DB): Router {
 
   // ============ 催缴与统计 ============
 
-  // 催缴：对超期待缴账单生成催缴记录（通道占位，notifications 模块接入后真实发送）
-  r.post('/dunning/run', requirePermission(true), (req: Request, res: Response) => {
+  // 催缴：对超期待缴账单真实调用 notifications 发送催缴通知
+  r.post('/dunning/run', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
-    const pending = db.prepare("SELECT id FROM bills WHERE tenant_id = ? AND status = 'pending'").all(tenantId) as Array<{ id: string }>;
-    const insert = db.prepare("INSERT INTO dunning_notices (id, tenant_id, bill_id, channel) VALUES (?, ?, ?, 'placeholder')");
+    const pending = db.prepare(
+      `SELECT b.id, b.amount, m.name AS member_name, m.phone, wb.openid
+       FROM bills b
+       JOIN members m ON m.id = b.member_id
+       LEFT JOIN wx_bindings wb ON wb.member_id = m.id AND wb.tenant_id = b.tenant_id
+       WHERE b.tenant_id = ? AND b.status = 'pending'`
+    ).all(tenantId) as Array<{ id: string; amount: number; member_name: string; openid?: string }>;
+
     let sent = 0;
-    db.transaction(() => {
-      for (const b of pending) { insert.run(crypto.randomUUID(), tenantId, b.id); sent++; }
-    })();
-    res.json({ sent });
+    for (const b of pending) {
+      const result = await sendNotification(db, {
+        tenantId,
+        scene: 'dunning',
+        receiverOpenid: b.openid,
+        variables: { name: b.member_name, amount: (b.amount / 100).toFixed(2) },
+      });
+      if (result.ok) {
+        sent++;
+        // 同步留催缴记录表（对账审计用）
+        db.prepare("INSERT INTO dunning_notices (id, tenant_id, bill_id, channel) VALUES (?, ?, ?, ?)")
+          .run(crypto.randomUUID(), tenantId, b.id, result.channel);
+      }
+    }
+    res.json({ sent, total: pending.length });
   });
 
   // 收缴统计：应收/实收/欠收

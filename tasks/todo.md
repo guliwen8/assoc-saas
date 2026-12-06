@@ -69,9 +69,16 @@
 - [x] Task 34: 集成测试（公开隔离/停用拦截/staff 只读，71 tests 全绿）
 - [ ] 待办: 会员端 H5 门户浏览页（归 wx 端统一任务）；富文本/图片（V1.1）
 
-# Task List: org-structure（组织架构）— 进行中
+# Task List: org-structure（组织架构）— 已完成 ✅
 
-- [ ] Task 35: org-structure 规格与数据模型（理事会/分会/层级表）
-- [ ] Task 36: 架构管理 API（树形读取、成员挂接）
-- [ ] Task 37: 秘书处组织架构界面
-- [ ] Task 38: org-structure 集成测试
+- [x] Task 35: 规格与数据模型（org_units 树形 + org_members 挂接表）
+- [x] Task 36: 架构管理 API（树形读取、环检测、非空删除拦截、会员挂接）
+- [x] Task 37: 秘书处组织架构界面（创建/挂接/删除）接入侧边栏
+- [x] Task 38: 集成测试（环检测/隔离/staff 只读，79 tests 全绿）
+
+# Task List: marketplace（供需对接）— 进行中
+
+- [ ] Task 39: marketplace 规格与数据模型（会员企业名录 + 商机发布表）
+- [ ] Task 40: 企业名录与商机 API（发布/浏览/下架）
+- [ ] Task 41: 秘书处供需对接管理界面
+- [ ] Task 42: marketplace 集成测试

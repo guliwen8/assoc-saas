@@ -5,6 +5,7 @@ import { openDb } from './db/db';
 import { runMigrations } from './db/migrate';
 import { seedSuperAdmin } from './db/seed';
 import { authRouter } from './routes/auth/auth';
+import { wxRouter } from './routes/auth/wx';
 import { requireTenantContext } from './middleware/tenant';
 import { tenantsRouter, demoMembersRouter } from './routes/admin/tenants';
 
@@ -32,6 +33,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter(db));
+app.use('/api/auth/wx', wxRouter(db));
 
 // 全局租户上下文：此后所有 /api 业务路由必须带有效租户会话
 app.use('/api', requireTenantContext(db));

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
+import Members from './pages/Members';
 import AdminLayout from './layouts/AdminLayout';
 import { api, type Me } from './api';
+
+type PageKey = 'home' | 'profile' | 'members';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState<Me | null>(null);
-  const [page, setPage] = useState<'home' | 'profile'>('home');
+  const [page, setPage] = useState<PageKey>('home');
 
   function loadMe() {
     api<Me>('/api/auth/me')
@@ -27,19 +30,12 @@ export default function App() {
   }
 
   return (
-    <AdminLayout me={me} onLogout={logout}>
-      <div style={{ marginBottom: 16 }}>
-        <button style={tabBtn} onClick={() => setPage('home')}>首页</button>
-        <button style={tabBtn} onClick={() => setPage('profile')}>账号设置</button>
-      </div>
+    <AdminLayout me={me} onLogout={logout} active={page} onNav={setPage}>
       {page === 'profile'
         ? <Profile onDone={() => { setMe(null); setPage('home'); }} />
-        : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>各业务模块在左侧菜单，建设中。</p></div>}
+        : page === 'members'
+          ? <Members />
+          : <div><h2 style={{ color: '#5b3a1e' }}>欢迎，{me.displayName}</h2><p style={{ color: '#7a5230' }}>请从左侧菜单进入各业务模块。</p></div>}
     </AdminLayout>
   );
 }
-
-const tabBtn: React.CSSProperties = {
-  padding: '6px 14px', marginRight: 8, background: '#fff', border: '1px solid #d9c5a7',
-  borderRadius: 6, color: '#5b3a1e', cursor: 'pointer',
-};

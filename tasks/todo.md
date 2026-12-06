@@ -21,12 +21,19 @@
 - [ ] 部署 39.108.105.89（待用户配合域名/HTTPS 环节）
 - [ ] 人工评审（用户醒来后确认）
 
-# Task List: identity（会员台账）— 进行中
+# Task List: identity（会员台账）— 已完成 ✅
 
-按能力地图构建顺序，platform-core 后下一个模块。
+- [x] Task 9: identity 规格与数据模型（members 表、入会申请、会员等级、状态流转）
+- [x] Task 10: 会员 CRUD API + 秘书处后台会员管理界面
+- [x] Task 11: 入会申请流程（微信端提交 + 秘书处审批闭环）
+- [x] Task 12: 微信绑定关联会员档案（审批通过自动关联 member_id）
+- [x] Task 13: identity 集成测试（隔离+矩阵复验，44 tests 全绿）
 
-- [ ] Task 9: identity 规格与数据模型（members 表、入会申请、会员等级、状态流转）
-- [ ] Task 10: 会员 CRUD API + 秘书处后台会员管理界面
-- [ ] Task 11: 入会申请流程（微信端 H5 提交 + 秘书处审批）
-- [ ] Task 12: 微信绑定关联会员档案（替换 core 占位匹配）
-- [ ] Task 13: identity 集成测试（隔离+矩阵复验）
+# Task List: billing（会费收缴）— 进行中
+
+- [ ] Task 14: billing 规格与数据模型（费项/账单/缴款记录表）
+- [ ] Task 15: 账单生成与列表 API（admin 读写、staff 不可见）
+- [ ] Task 16: 微信支付下单/回调（生产模式）+ 模拟支付（开发模式）
+- [ ] Task 17: 催缴与对账（催缴通知接 notifications、对账单导出占位）
+- [ ] Task 18: 秘书处会费管理界面 + 会员端缴费页
+- [ ] Task 19: billing 集成测试（隔离+矩阵复验，staff 不可见会费）

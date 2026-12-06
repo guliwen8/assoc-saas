@@ -109,5 +109,7 @@
 - [x] 会员端 wx H5：绑定 / 门户 / 我的账单与支付 / 活动报名 / 申请入会，底部导航串联
 - [x] README.md（快速开始、模块清单、权限矩阵、桥接协议）+ backend/.env.example
 - [x] TypeScript 严格模式全绿（tsc --noEmit 通过），三个前端构建通过
+- [x] 生产部署就绪：start 脚本、迁移文件随构建拷贝、systemd unit、Nginx 分流示例、一键部署脚本，生产产物冒烟通过（health + 超管登录）
+
 
 

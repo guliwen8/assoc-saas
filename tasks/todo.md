@@ -39,9 +39,16 @@
 - [x] Task 19: billing 集成测试（staff 不可见、他人不能代付，50 tests 全绿）
 - [ ] 待办: 微信支付商户号申请（外部流程，需用户操作）；会员端 wx 前端缴费页
 
-# Task List: notifications（消息通知）— 下一个模块
+# Task List: notifications（消息通知）— 已完成 ✅
 
-- [ ] Task 20: notifications 规格与数据模型（通知模板/发送记录）
-- [ ] Task 21: 站内通知 + 微信模板消息（生产模式）/模拟通道（开发模式）
-- [ ] Task 22: 与 billing 催缴打通（真实发送通道）
-- [ ] Task 23: notifications 集成测试
+- [x] Task 20: 规格与数据模型（通知模板/发送记录表，场景 upsert）
+- [x] Task 21: 统一发送底座 lib/notify.ts（渲染+落记录+多通道：mock/生产模板消息占位）
+- [x] Task 22: billing 催缴真实打通（发送记录+审计表双落）
+- [x] Task 23: 集成测试（模板渲染/staff 只读/催缴闭环，55 tests 全绿）
+- [ ] 待办: 微信模板消息需服务号模板 ID（外部流程，需用户提供）
+
+# Task List: dashboard（数据看板）— 进行中
+
+- [ ] Task 24: dashboard 规格与统计 API（收缴率/会员增长/活动数据聚合）
+- [ ] Task 25: 看板界面（陶土橙风格统计卡+趋势图）
+- [ ] Task 26: dashboard 集成测试

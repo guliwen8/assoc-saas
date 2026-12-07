@@ -113,45 +113,76 @@ curl -sf http://127.0.0.1:$PORT/health >/dev/null && log "后端健康检查通�
 
 # ---- 7. Nginx 反向代理 ----
 log "7/7 配置 Nginx…"
-NGINX_FILE=/etc/nginx/conf.d/assoc-saas.conf
-cat > "$NGINX_FILE" << NGEOF
+cat > /etc/nginx/conf.d/assoc-saas-locations.conf << 'LOCEOF'
 # 商协会云 SaaS（与 Atoms 同 IP，用 /assoc/ 前缀区分）
 location /assoc/api/ {
-    proxy_pass http://127.0.0.1:$PORT/api/;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Real-IP \$remote_addr;
-    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_pass http://127.0.0.1:PORT/api/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
 }
 location /payment-codes/ {
-    proxy_pass http://127.0.0.1:$PORT/payment-codes/;
+    proxy_pass http://127.0.0.1:PORT/payment-codes/;
 }
 location /assoc/ {
-    alias $APP_DIR/frontend/admin/dist/;
-    try_files \$uri \$uri/ /assoc/index.html;
+    alias APPDIR/frontend/admin/dist/;
+    try_files $uri $uri/ /assoc/index.html;
 }
-NGEOF
+LOCEOF
+sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas-locations.conf
 
-# 把 location 段注入到已有 server 块（Atoms 的站点）
-SITE_CONF=/etc/nginx/sites-enabled/default
-if [ -f "$SITE_CONF" ]; then
-  if ! grep -q "location /assoc/api/" "$SITE_CONF"; then
-    python3 - "$SITE_CONF" "$NGINX_FILE" << 'PYEOF'
-import sys, re
-site, inc = sys.argv[1], sys.argv[2]
-block = open(inc).read()
-s = open(site).read()
-# 找到最后一个 server { ... } 块，在其闭合大括号前插入
+# 复用已有 server 块：找到含 server_name 且 listen 80 的配置，把 location 段插进去
+python3 - << 'PYEOF'
+import glob, os, re
+locs = open('/etc/nginx/conf.d/assoc-saas-locations.conf').read()
+cands = []
+for pat in ('/etc/nginx/sites-enabled/*', '/etc/nginx/conf.d/*.conf'):
+    for f in glob.glob(pat):
+        if f.endswith('assoc-saas-locations.conf'):
+            continue
+        try:
+            s = open(f).read()
+        except Exception:
+            continue
+        if 'server_name' in s and 'listen' in s and '/assoc/api/' not in s:
+            cands.append((os.path.getmtime(f), f, s))
+if not cands:
+    print('NO_EXISTING_SERVER_BLOCK')
+    raise SystemExit(0)
+cands.sort()
+_, f, s = cands[-1]
+# 定位最后一个 server 块的闭合大括号
 idx = s.rfind('}')
-s = s[:idx] + block + s[idx:]
-open(site,'w').write(s)
-print('nginx location injected')
+s = s[:idx] + locs + s[idx:]
+open(f, 'w').write(s)
+print('INJECTED_INTO', f)
 PYEOF
-  else
-    log "Nginx location 已存在，跳过注入"
-  fi
-else
-  log "未找到 $SITE_CONF，保留独立 conf.d 文件"
+
+# 没有可复用块时，自建 server 块
+if ! grep -rq "/assoc/api/" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null; then
+  log "新建独立 server 块"
+  cat > /etc/nginx/conf.d/assoc-saas.conf << 'SRVEOF'
+server {
+    listen 80;
+    server_name 39.108.105.89;
+    location /assoc/api/ {
+        proxy_pass http://127.0.0.1:PORT/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    location /payment-codes/ {
+        proxy_pass http://127.0.0.1:PORT/payment-codes/;
+    }
+    location /assoc/ {
+        alias APPDIR/frontend/admin/dist/;
+        try_files $uri $uri/ /assoc/index.html;
+    }
+}
+SRVEOF
+  sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas.conf
 fi
 
 nginx -t && systemctl reload nginx && log "Nginx 已重载"

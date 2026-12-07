@@ -23,6 +23,11 @@ npm run build
 
 echo "$LOG_TAG 3/5 构建前端…"
 cd "$APP_DIR"
+# BASE_PATH：部署在子路径（如 /assoc/）时指定；独立域名部署留空
+BASE_PATH="${BASE_PATH:-/assoc/}"
+API_BASE="${API_BASE:-/assoc/api}"
+export VITE_BASE_PATH="$BASE_PATH"
+export VITE_API_BASE="$API_BASE"
 npm run build --workspace frontend/admin
 npm run build --workspace frontend/super
 npm run build --workspace frontend/wx
@@ -47,4 +52,4 @@ else
   echo "  pm2 restart assoc-saas || nohup node dist/server.js > /var/log/assoc-saas.log 2>&1 &"
 fi
 
-echo "$LOG_TAG 部署完成。健康检查：curl http://127.0.0.1:3000/health"
+echo "$LOG_TAG 部署完成。访问：http://39.108.105.89${BASE_PATH}  健康检查：curl http://127.0.0.1:3000/health"

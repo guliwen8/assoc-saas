@@ -59,3 +59,30 @@ server {
     # allow 1.2.3.4;
     # deny all;
 }
+
+# ---------- 商协会云 SaaS（与 Atoms 同 IP，用路径前缀区分）----------
+# Atoms 已占用 /api，故 SaaS 用 /assoc/ 前缀：
+#   静态页面  http://39.108.105.89/assoc/
+#   接口      http://39.108.105.89/assoc/api/  → 反代到 127.0.0.1:3000（去掉 /assoc 前缀）
+server {
+    listen 80;
+    server_name _;
+
+    location /assoc/api/ {
+        proxy_pass http://127.0.0.1:3000/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /payment-codes/ {
+        proxy_pass http://127.0.0.1:3000/payment-codes/;
+    }
+
+    location /assoc/ {
+        alias /var/www/assoc-saas/dist/;
+        try_files $uri $uri/ /assoc/index.html;
+        # SPA 前缀资源：静态文件由 Vite base 生成
+    }
+}

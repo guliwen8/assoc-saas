@@ -39,9 +39,9 @@ log "2/7 拉取代码…"
 mkdir -p "$APP_DIR"
 cd "$APP_DIR"
 if [ -d .git ]; then
-  git_pull_repo pull --ff-only || { git_pull_repo fetch origin && git_pull_repo reset --hard origin/main; }
+  git_pull_repo pull --ff-only < /dev/null || { git_pull_repo fetch origin < /dev/null && git_pull_repo reset --hard origin/main; }
 else
-  git_pull_repo clone "$REPO" .
+  git_pull_repo clone "$REPO" . < /dev/null
 fi
 git checkout main 2>/dev/null || true
 

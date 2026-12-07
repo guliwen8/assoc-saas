@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import type { Me } from '../api';
 
+export type PageKey = 'home' | 'profile' | 'members' | 'billing' | 'payment-code' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace' | 'ai';
+
 /** 侧边栏菜单定义：role 为可见角色；enabled=true 的项可通过 onNav 跳转 */
 const MENU: Array<{ key: string; label: string; roles: Array<Me['role']>; enabled: boolean }> = [
   { key: 'members', label: '会员管理', roles: ['admin', 'staff'], enabled: true },
   { key: 'billing', label: '会费收缴', roles: ['admin'], enabled: true },
+  { key: 'payment-code', label: '收款码与核销', roles: ['admin'], enabled: true },
   { key: 'activities', label: '活动管理', roles: ['admin', 'staff'], enabled: true },
   { key: 'portal', label: '协会门户', roles: ['admin', 'staff'], enabled: true },
   { key: 'notifications', label: '消息通知', roles: ['admin', 'staff'], enabled: false },
@@ -19,11 +22,11 @@ export default function AdminLayout({ me, children, onLogout, active, onNav }: {
   children?: ReactNode;
   onLogout: () => void;
   active: string;
-  onNav: (key: 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace' | 'ai') => void;
+  onNav: (key: PageKey) => void;
 }) {
   const nav = (key: string, enabled: boolean) => {
     if (!enabled) { alert('模块建设中，敬请期待'); return; }
-    if (['home', 'profile', 'members', 'billing', 'dashboard', 'activities', 'portal', 'org', 'marketplace', 'ai'].includes(key)) onNav(key as 'home');
+    if (['home', 'profile', 'members', 'billing', 'payment-code', 'dashboard', 'activities', 'portal', 'org', 'marketplace', 'ai'].includes(key)) onNav(key as PageKey);
   };
 
   return (

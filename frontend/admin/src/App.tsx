@@ -3,16 +3,17 @@ import Login from './pages/Login';
 import Profile from './pages/Profile';
 import Members from './pages/Members';
 import Billing from './pages/Billing';
+import PaymentCode from './pages/PaymentCode';
 import Dashboard from './pages/Dashboard';
 import Activities from './pages/Activities';
 import Portal from './pages/Portal';
 import Org from './pages/Org';
 import Marketplace from './pages/Marketplace';
 import AiSecretary from './pages/AiSecretary';
-import AdminLayout from './layouts/AdminLayout';
+import AdminLayout, { type PageKey } from './layouts/AdminLayout';
 import { api, type Me } from './api';
 
-type PageKey = 'home' | 'profile' | 'members' | 'billing' | 'dashboard' | 'activities' | 'portal' | 'org' | 'marketplace' | 'ai';
+
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -44,6 +45,8 @@ export default function App() {
           ? <Members />
           : page === 'billing'
             ? <Billing />
+            : page === 'payment-code'
+              ? <PaymentCode />
             : page === 'dashboard'
               ? <Dashboard />
               : page === 'activities'

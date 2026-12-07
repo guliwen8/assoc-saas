@@ -1,15 +1,18 @@
 import 'dotenv/config';
 import express from 'express';
+import path from 'node:path';
 import session from 'express-session';
 import { openDb } from './db/db';
 import { runMigrations } from './db/migrate';
 import { seedSuperAdmin } from './db/seed';
+import { seedShaoxingAssoc, seedShaoxingDemoData } from './db/seed-shaoxing';
 import { authRouter } from './routes/auth/auth';
 import { wxRouter } from './routes/auth/wx';
 import { requireTenantContext } from './middleware/tenant';
 import { tenantsRouter } from './routes/admin/tenants';
 import { membersRouter } from './routes/members';
 import { billingRouter } from './routes/billing';
+import { paymentCodeRouter } from './routes/payment-code';
 import { notificationsRouter } from './routes/notifications';
 import { dashboardRouter } from './routes/dashboard';
 import { activitiesRouter } from './routes/activities';
@@ -26,7 +29,10 @@ const PORT = Number(process.env.PORT ?? 3000);
 const db = openDb(process.env.DB_PATH);
 runMigrations(db);
 seedSuperAdmin(db);
+seedShaoxingAssoc(db);
+seedShaoxingDemoData(db);
 
+app.use('/payment-codes', express.static(path.join(__dirname, '../public/payment-codes')));
 app.use(express.json());
 app.use(
   session({
@@ -54,6 +60,7 @@ app.use('/api/tenants', tenantsRouter(db));
 app.use('/api/members', membersRouter(db));
 // 会费收缴（billing 模块）
 app.use('/api/billing', billingRouter(db));
+app.use('/api/billing', paymentCodeRouter(db));
 // 消息通知（notifications 模块）
 app.use('/api/notifications', notificationsRouter(db));
 // 数据看板（dashboard 模块）

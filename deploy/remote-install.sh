@@ -299,8 +299,23 @@ import glob, os
 locs = open('/etc/nginx/conf.d/assoc-saas.conf').read()
 # 取出 server 块内的 location 部分
 import re
-m = re.search(r'(location /assoc/api/ \{.*?\n\}\n)', locs, re.S)
-body = m.group(1) if m else ''
+# 按行提取所有 location 块（从 location 起到对应闭合大括号）
+lines = locs.split('\n')
+body_lines = []
+i = 0
+while i < len(lines):
+    if lines[i].strip().startswith('location '):
+        depth = lines[i].count('{') - lines[i].count('}')
+        body_lines.append(lines[i])
+        i += 1
+        while i < len(lines) and depth > 0:
+            body_lines.append(lines[i])
+            depth += lines[i].count('{') - lines[i].count('}')
+            i += 1
+        body_lines.append('')
+    else:
+        i += 1
+body = '\n'.join(body_lines)
 if not body:
     print('NO_LOC_BLOCK'); raise SystemExit(0)
 cands = []

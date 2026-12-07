@@ -29,12 +29,64 @@ log() { echo "[install] $*"; }
 
 # ---- 1. 依赖 ----
 log "1/7 检查依赖…"
-command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git)
-if ! command -v node >/dev/null || [ "$(node -v | cut -d. -f1 | tr -d v)" -lt 18 ]; then
+
+# apt 源：阿里云内网镜像(100.100.2.148)常不通，替换为公网可达镜像
+fix_apt_sources() {
+  for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [ -f "$f" ] || continue
+    sed -i 's|mirrors\.cloud\.aliyuncs\.com|mirrors.aliyun.com|g' "$f"
+  done
+}
+
+find_node() {
+  command -v node 2>/dev/null && return 0
+  for c in /usr/local/bin/node /usr/bin/node /opt/node/bin/node "$HOME"/.nvm/versions/node/*/bin/node; do
+    [ -x "$c" ] && { echo "$c"; return 0; }
+  done
+  return 1
+}
+
+NODE_BIN=$(find_node || true)
+if [ -n "$NODE_BIN" ]; then
+  export PATH="$(dirname "$NODE_BIN"):$PATH"
+  log "发现已有 Node: $NODE_BIN ($("$NODE_BIN" -v))"
+fi
+
+if ! command -v git >/dev/null; then
+  log "安装 git…"
+  fix_apt_sources
+  apt-get update -qq >/dev/null 2>&1 || true
+  apt-get install -y -qq git >/dev/null 2>&1 || log "git 安装失败，请手动确认"
+fi
+
+NODE_MAJOR=$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v)
+if [ -z "$NODE_BIN" ] || [ "${NODE_MAJOR:-0}" -lt 18 ]; then
   log "安装 Node.js 20…"
-  apt-get update -qq && apt-get install -y -qq ca-certificates curl gnupg >/dev/null
-  curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null 2>&1
-  apt-get install -y -qq nodejs >/dev/null
+  # 方式一：apt（先修源再试）
+  fix_apt_sources
+  apt-get update -qq >/dev/null 2>&1 || true
+  if apt-get install -y -qq ca-certificates curl gnupg >/dev/null 2>&1; then
+    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null 2>&1 || true
+    apt-get install -y -qq nodejs >/dev/null 2>&1 || true
+  fi
+  NODE_BIN=$(find_node || true)
+fi
+
+# 方式二：二进制包兜底（npmmirror 镜像，不依赖 apt）
+if [ -z "$NODE_BIN" ] || [ "$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v)" -lt 18 ]; then
+  log "改用二进制包安装 Node.js 20…"
+  cd /tmp
+  if curl -fsSL --retry 3 -o node.tar.xz https://cdn.npmmirror.com/binaries/node/v20.18.1/node-v20.18.1-linux-x64.tar.xz; then
+    tar -xf node.tar.xz && rm -rf /usr/local/node20 && mv node-v20.18.1-linux-x64 /usr/local/node20
+    ln -sf /usr/local/node20/bin/node /usr/local/bin/node
+    ln -sf /usr/local/node20/bin/npm /usr/local/bin/npm
+    export PATH="/usr/local/node20/bin:$PATH"
+    NODE_BIN=/usr/local/bin/node
+    log "二进制包安装完成：$(node -v)"
+  else
+    log "ERROR: Node 安装失败，请手动在服务器安装 Node 18+ 后重跑本脚本"
+    exit 1
+  fi
 fi
 log "node $(node -v) / npm $(npm -v)"
 

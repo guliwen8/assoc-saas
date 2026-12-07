@@ -17,12 +17,18 @@ REPO=https://github.com/guliwen8/assoc-saas.git
 # 私有仓库需要 GitHub Token：export GH_TOKEN=xxx（无 Token 时只能拉公开仓库）
 GH_TOKEN="${GH_TOKEN:-}"
 
+# 禁止 git 交互式索要账号密码（否则会挂住并报 could not read Username）
+export GIT_TERMINAL_PROMPT=0
+
+# 带凭据的仓库地址：私有仓库用 x-access-token:<token>@ 形式
+# （http.extraheader 在部分 git 版本上对 clone 无效，会退化成索要账号密码）
+REPO_AUTH="https://github.com/guliwen8/assoc-saas.git"
+if [ -n "$GH_TOKEN" ]; then
+  REPO_AUTH="https://x-access-token:${GH_TOKEN}@github.com/guliwen8/assoc-saas.git"
+fi
+
 git_pull_repo() {
-  if [ -n "$GH_TOKEN" ]; then
-    git -c "http.extraheader=Authorization: Bearer $GH_TOKEN" "$@"
-  else
-    git "$@"
-  fi
+  git "$@"
 }
 
 log() { echo "[install] $*"; }
@@ -123,14 +129,27 @@ log "node $(node -v 2>/dev/null || echo unknown) / npm $(npm -v 2>/dev/null || e
 
 # ---- 2. 代码 ----
 log "2/7 拉取代码…"
+if [ -n "$GH_TOKEN" ]; then
+  CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_TOKEN" \
+    https://api.github.com/repos/guliwen8/assoc-saas || echo 000)
+  if [ "$CODE" != "200" ]; then
+    log "ERROR: GitHub Token 无效或无权访问该仓库（API 返回 $CODE）"
+    log "请确认 token 有效，且对 guliwen8/assoc-saas 有 Contents 读权限"
+    exit 1
+  fi
+  log "GitHub Token 校验通过"
+fi
 mkdir -p "$APP_DIR"
 cd "$APP_DIR"
 if [ -d .git ]; then
+  git_pull_repo remote set-url origin "$REPO_AUTH"
   git_pull_repo pull --ff-only < /dev/null || { git_pull_repo fetch origin < /dev/null && git_pull_repo reset --hard origin/main; }
 else
-  git_pull_repo clone "$REPO" . < /dev/null
+  git_pull_repo clone "$REPO_AUTH" . < /dev/null
 fi
 git checkout main 2>/dev/null || true
+# 拉取完成后把 remote 改回无凭据地址，避免 token 落在服务器磁盘
+git_pull_repo remote set-url origin "$REPO" 2>/dev/null || true
 
 # ---- 3. 依赖与构建 ----
 log "3/7 安装依赖并构建（含前端，需要 devDependencies）…"

@@ -7,8 +7,12 @@ set -euo pipefail
 
 APP_DIR=/var/www/assoc-saas
 PORT=3000
-BASE_PATH=/assoc/
-API_BASE=/assoc/api
+# 域名模式（推荐）：assoc.avandaai.com 独立站点，不与 Atoms 路径混用
+# 若需临时用 IP 访问，改为：BASE_PATH=/assoc/ API_BASE=/assoc/api
+DOMAIN="${DOMAIN:-assoc.avandaai.com}"
+BASE_PATH="${BASE_PATH:-/}"
+API_BASE="${API_BASE:-/api}"
+DEPLOY_MODE="${DEPLOY_MODE:-domain}"   # domain | path
 REPO=https://github.com/guliwen8/assoc-saas.git
 # 私有仓库需要 GitHub Token：export GH_TOKEN=xxx（无 Token 时只能拉公开仓库）
 GH_TOKEN="${GH_TOKEN:-}"
@@ -49,11 +53,17 @@ git checkout main 2>/dev/null || true
 log "3/7 安装依赖并构建（含前端，需要 devDependencies）…"
 npm install --registry=https://registry.npmmirror.com --no-audit --no-fund --loglevel=error
 cd backend && npm run build && cd ..
-export VITE_BASE_PATH="$BASE_PATH"
 export VITE_API_BASE="$API_BASE"
-npm run build --workspace frontend/admin
-npm run build --workspace frontend/super
-npm run build --workspace frontend/wx
+if [ "$DEPLOY_MODE" = "domain" ]; then
+  # 域名模式：秘书处后台在根路径，超管在 /super/，会员端 H5 也在根路径下 /wx/
+  VITE_BASE_PATH=/        npm run build --workspace frontend/admin
+  VITE_BASE_PATH=/super/ npm run build --workspace frontend/super
+  VITE_BASE_PATH=/wx/     npm run build --workspace frontend/wx
+else
+  VITE_BASE_PATH="$BASE_PATH" npm run build --workspace frontend/admin
+  VITE_BASE_PATH="$BASE_PATH" npm run build --workspace frontend/super
+  VITE_BASE_PATH="$BASE_PATH" npm run build --workspace frontend/wx
+fi
 log "构建完成"
 
 # ---- 4. 环境变量 ----
@@ -113,91 +123,80 @@ curl -sf http://127.0.0.1:$PORT/health >/dev/null && log "后端健康检查通�
 
 # ---- 7. Nginx 反向代理 ----
 log "7/7 配置 Nginx…"
-cat > /etc/nginx/conf.d/assoc-saas-locations.conf << 'LOCEOF'
-# 商协会云 SaaS（与 Atoms 同 IP，用 /assoc/ 前缀区分）
-location /assoc/api/ {
-    proxy_pass http://127.0.0.1:PORT/api/;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-location /payment-codes/ {
-    proxy_pass http://127.0.0.1:PORT/payment-codes/;
-}
-location /assoc/super/ {
-    alias APPDIR/frontend/super/dist/;
-    try_files $uri $uri/ /assoc/super/index.html;
-}
-location /assoc/ {
-    alias APPDIR/frontend/admin/dist/;
-    try_files $uri $uri/ /assoc/index.html;
-}
-LOCEOF
-sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas-locations.conf
+if [ "$DEPLOY_MODE" = "domain" ]; then
+  # 独立域名站点：assoc.avandaai.com
+  cat > /etc/nginx/conf.d/assoc-saas.conf << SRVEOF
+# 商协会云 SaaS（独立子域名，与 Atoms 完全隔离）
+server {
+    listen 80;
+    server_name DOMAINNAME;
 
-# 复用已有 server 块：找到含 server_name 且 listen 80 的配置，把 location 段插进去
-python3 - << 'PYEOF'
-import glob, os, re
-locs = open('/etc/nginx/conf.d/assoc-saas-locations.conf').read()
-cands = []
-for pat in ('/etc/nginx/sites-enabled/*', '/etc/nginx/conf.d/*.conf'):
-    for f in glob.glob(pat):
-        if f.endswith('assoc-saas-locations.conf'):
-            continue
-        try:
-            s = open(f).read()
-        except Exception:
-            continue
-        if 'server_name' in s and 'listen' in s and '/assoc/api/' not in s:
-            cands.append((os.path.getmtime(f), f, s))
-if not cands:
-    print('NO_EXISTING_SERVER_BLOCK')
-    raise SystemExit(0)
-cands.sort()
-_, f, s = cands[-1]
-# 定位最后一个 server 块的闭合大括号
-idx = s.rfind('}')
-s = s[:idx] + locs + s[idx:]
-open(f, 'w').write(s)
-print('INJECTED_INTO', f)
-PYEOF
-
-# 没有可复用块时，自建 server 块
-if ! grep -rq "/assoc/api/" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null; then
-  log "新建独立 server 块"
-  cat > /etc/nginx/conf.d/assoc-saas.conf << 'SRVEOF'
+    location /api/ {
+        proxy_pass http://127.0.0.1:PORT/api/;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+    location /payment-codes/ {
+        proxy_pass http://127.0.0.1:PORT/payment-codes/;
+    }
+    location /super/ {
+        alias APPDIR/frontend/super/dist/;
+        try_files \$uri \$uri/ /super/index.html;
+    }
+    location /wx/ {
+        alias APPDIR/frontend/wx/dist/;
+        try_files \$uri \$uri/ /wx/index.html;
+    }
+    location / {
+        alias APPDIR/frontend/admin/dist/;
+        try_files \$uri \$uri/ /index.html;
+    }
+}
+SRVEOF
+  sed -i "s|DOMAINNAME|$DOMAIN|g; s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas.conf
+  log "已写入 /etc/nginx/conf.d/assoc-saas.conf（server_name $DOMAIN）"
+else
+  # 路径模式：与 Atoms 同 IP，用 /assoc/ 前缀
+  cat > /etc/nginx/conf.d/assoc-saas.conf << SRVEOF
 server {
     listen 80;
     server_name 39.108.105.89;
     location /assoc/api/ {
         proxy_pass http://127.0.0.1:PORT/api/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
     }
     location /payment-codes/ {
         proxy_pass http://127.0.0.1:PORT/payment-codes/;
     }
     location /assoc/super/ {
         alias APPDIR/frontend/super/dist/;
-        try_files $uri $uri/ /assoc/super/index.html;
+        try_files \$uri \$uri/ /assoc/super/index.html;
     }
     location /assoc/ {
         alias APPDIR/frontend/admin/dist/;
-        try_files $uri $uri/ /assoc/index.html;
+        try_files \$uri \$uri/ /assoc/index.html;
     }
 }
 SRVEOF
   sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas.conf
+  log "已写入路径模式配置（/assoc/ 前缀）"
 fi
 
 nginx -t && systemctl reload nginx && log "Nginx 已重载"
 
 log ""
 log "部署完成 ✅"
-log "秘书处后台：http://39.108.105.89${BASE_PATH}"
-log "平台超管：http://39.108.105.89${BASE_PATH}super/"
+if [ "$DEPLOY_MODE" = "domain" ]; then
+  log "秘书处后台：http://$DOMAIN/"
+  log "平台超管：http://$DOMAIN/super/"
+else
+  log "秘书处后台：http://39.108.105.89${BASE_PATH}"
+  log "平台超管：http://39.108.105.89${BASE_PATH}super/"
+fi
 log "超级管理员：super / assoc-admin-2026"
 log "绍兴市人工智能协会管理员：shaoxing-admin / shaoxing-ai-2026"

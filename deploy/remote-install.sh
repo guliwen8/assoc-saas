@@ -155,16 +155,21 @@ git_pull_repo remote set-url origin "$REPO" 2>/dev/null || true
 log "3/7 安装依赖并构建（含前端，需要 devDependencies）…"
 npm install --registry=https://registry.npmmirror.com --no-audit --no-fund --loglevel=error
 cd backend && npm run build && cd ..
-export VITE_API_BASE="$API_BASE"
+if [ "$DEPLOY_MODE" = "domain" ]; then
+  export VITE_API_BASE=/api
+else
+  export VITE_API_BASE=/assoc/api
+fi
 if [ "$DEPLOY_MODE" = "domain" ]; then
   # 域名模式：秘书处后台在根路径，超管在 /super/，会员端 H5 也在根路径下 /wx/
   VITE_BASE_PATH=/        npm run build --workspace frontend/admin
   VITE_BASE_PATH=/super/ npm run build --workspace frontend/super
   VITE_BASE_PATH=/wx/     npm run build --workspace frontend/wx
 else
-  VITE_BASE_PATH="$BASE_PATH" npm run build --workspace frontend/admin
-  VITE_BASE_PATH="$BASE_PATH" npm run build --workspace frontend/super
-  VITE_BASE_PATH="$BASE_PATH" npm run build --workspace frontend/wx
+  # 路径模式：base 需与实际访问路径一致（/assoc/、/assoc/super/、/assoc/wx/）
+  VITE_BASE_PATH=/assoc/       npm run build --workspace frontend/admin
+  VITE_BASE_PATH=/assoc/super/ npm run build --workspace frontend/super
+  VITE_BASE_PATH=/assoc/wx/    npm run build --workspace frontend/wx
 fi
 log "构建完成"
 
@@ -264,77 +269,56 @@ SRVEOF
   sed -i "s|DOMAINNAME|$DOMAIN|g; s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas.conf
   log "已写入 /etc/nginx/conf.d/assoc-saas.conf（server_name $DOMAIN）"
 else
-  # 路径模式：与 Atoms 同 IP，用 /assoc/ 前缀
-  # 注意：不设 default_server，避免与 Atoms 站点冲突导致 nginx 配置校验失败
-  cat > /etc/nginx/conf.d/assoc-saas.conf << SRVEOF
-server {
-    listen 80;
-    server_name 39.108.105.89;
-    location /assoc/api/ {
-        proxy_pass http://127.0.0.1:PORT/api/;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
-    location /payment-codes/ {
-        proxy_pass http://127.0.0.1:PORT/payment-codes/;
-    }
-    location /assoc/super/ {
-        alias APPDIR/frontend/super/dist/;
-        try_files \$uri \$uri/ /assoc/super/index.html;
-    }
-    location /assoc/ {
-        alias APPDIR/frontend/admin/dist/;
-        try_files \$uri \$uri/ /assoc/index.html;
-    }
+  # 路径模式：不新建 server 块（避免与 Atoms 的 default_server 冲突导致 nginx 校验失败）
+  # 改为把 location 注入到 Atoms 现有站点配置中，IP 直连即可访问
+  cat > /tmp/assoc-locations.conf << LOCEOF
+location /assoc/api/ {
+    proxy_pass http://127.0.0.1:PORT/api/;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
 }
-SRVEOF
-  sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas.conf
-  log "已写入路径模式配置（/assoc/ 前缀）"
+location /payment-codes/ {
+    proxy_pass http://127.0.0.1:PORT/payment-codes/;
+}
+location /assoc/super/ {
+    alias APPDIR/frontend/super/dist/;
+    try_files \$uri \$uri/ /assoc/super/index.html;
+}
+location /assoc/wx/ {
+    alias APPDIR/frontend/wx/dist/;
+    try_files \$uri \$uri/ /assoc/wx/index.html;
+}
+location /assoc/ {
+    alias APPDIR/frontend/admin/dist/;
+    try_files \$uri \$uri/ /assoc/index.html;
+}
+LOCEOF
+  sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /tmp/assoc-locations.conf
 
-  # 额外：把 location 段注入已有站点（Atoms）配置，使 IP 直连 + /assoc/ 也能访问
   python3 << 'PYEOF'
 import glob, os
-locs = open('/etc/nginx/conf.d/assoc-saas.conf').read()
-# 取出 server 块内的 location 部分
-import re
-# 按行提取所有 location 块（从 location 起到对应闭合大括号）
-lines = locs.split('\n')
-body_lines = []
-i = 0
-while i < len(lines):
-    if lines[i].strip().startswith('location '):
-        depth = lines[i].count('{') - lines[i].count('}')
-        body_lines.append(lines[i])
-        i += 1
-        while i < len(lines) and depth > 0:
-            body_lines.append(lines[i])
-            depth += lines[i].count('{') - lines[i].count('}')
-            i += 1
-        body_lines.append('')
-    else:
-        i += 1
-body = '\n'.join(body_lines)
-if not body:
-    print('NO_LOC_BLOCK'); raise SystemExit(0)
+locs = open('/tmp/assoc-locations.conf').read()
+# 找出承载 39.108.105.89 的站点配置（含 location / 且指向 Atoms 站点）
 cands = []
 for pat in ('/etc/nginx/sites-enabled/*', '/etc/nginx/conf.d/*.conf'):
     for f in glob.glob(pat):
-        if f.endswith('assoc-saas.conf'): continue
         try: s = open(f).read()
         except Exception: continue
-        if 'server_name' in s and 'listen' in s and '/assoc/api/' not in s:
+        if 'server_name' in s and 'location' in s and '/assoc/api/' not in s:
             cands.append((os.path.getmtime(f), f, s))
 if not cands:
-    print('NO_TARGET'); raise SystemExit(0)
+    print('NO_TARGET_SITE'); raise SystemExit(0)
 cands.sort()
 _, f, s = cands[-1]
+# 注入到最后一个 server 块的闭合大括号之前
 idx = s.rfind('}')
-s = s[:idx] + body + s[idx:]
+s = s[:idx] + locs + s[idx:]
 open(f, 'w').write(s)
-print('INJECTED', f)
+print('INJECTED_INTO', f)
 PYEOF
+  log "路径模式：location 已注入站点配置（IP 直连 + /assoc/ 可访问）"
 fi
 
 nginx -t && systemctl reload nginx && log "Nginx 已重载"

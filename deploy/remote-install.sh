@@ -265,6 +265,7 @@ SRVEOF
   log "已写入 /etc/nginx/conf.d/assoc-saas.conf（server_name $DOMAIN）"
 else
   # 路径模式：与 Atoms 同 IP，用 /assoc/ 前缀
+  # 注意：不设 default_server，避免与 Atoms 站点冲突导致 nginx 配置校验失败
   cat > /etc/nginx/conf.d/assoc-saas.conf << SRVEOF
 server {
     listen 80;
@@ -291,6 +292,34 @@ server {
 SRVEOF
   sed -i "s|PORT|$PORT|g; s|APPDIR|$APP_DIR|g" /etc/nginx/conf.d/assoc-saas.conf
   log "已写入路径模式配置（/assoc/ 前缀）"
+
+  # 额外：把 location 段注入已有站点（Atoms）配置，使 IP 直连 + /assoc/ 也能访问
+  python3 << 'PYEOF'
+import glob, os
+locs = open('/etc/nginx/conf.d/assoc-saas.conf').read()
+# 取出 server 块内的 location 部分
+import re
+m = re.search(r'(location /assoc/api/ \{.*?\n\}\n)', locs, re.S)
+body = m.group(1) if m else ''
+if not body:
+    print('NO_LOC_BLOCK'); raise SystemExit(0)
+cands = []
+for pat in ('/etc/nginx/sites-enabled/*', '/etc/nginx/conf.d/*.conf'):
+    for f in glob.glob(pat):
+        if f.endswith('assoc-saas.conf'): continue
+        try: s = open(f).read()
+        except Exception: continue
+        if 'server_name' in s and 'listen' in s and '/assoc/api/' not in s:
+            cands.append((os.path.getmtime(f), f, s))
+if not cands:
+    print('NO_TARGET'); raise SystemExit(0)
+cands.sort()
+_, f, s = cands[-1]
+idx = s.rfind('}')
+s = s[:idx] + body + s[idx:]
+open(f, 'w').write(s)
+print('INJECTED', f)
+PYEOF
 fi
 
 nginx -t && systemctl reload nginx && log "Nginx 已重载"

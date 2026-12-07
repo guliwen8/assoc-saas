@@ -59,7 +59,10 @@ if ! command -v git >/dev/null; then
   apt-get install -y -qq git >/dev/null 2>&1 || log "git 安装失败，请手动确认"
 fi
 
-NODE_MAJOR=$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v)
+NODE_MAJOR=""
+if [ -n "$NODE_BIN" ]; then
+  NODE_MAJOR=$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v) || NODE_MAJOR=""
+fi
 if [ -z "$NODE_BIN" ] || [ "${NODE_MAJOR:-0}" -lt 18 ]; then
   log "安装 Node.js 20…"
   # 方式一：apt（先修源再试）
@@ -73,7 +76,11 @@ if [ -z "$NODE_BIN" ] || [ "${NODE_MAJOR:-0}" -lt 18 ]; then
 fi
 
 # 方式二：二进制包兜底（npmmirror 镜像，不依赖 apt）
-if [ -z "$NODE_BIN" ] || [ "$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v)" -lt 18 ]; then
+NODE_MAJOR2=""
+if [ -n "$NODE_BIN" ]; then
+  NODE_MAJOR2=$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v) || NODE_MAJOR2=""
+fi
+if [ -z "$NODE_BIN" ] || [ "${NODE_MAJOR2:-0}" -lt 18 ]; then
   log "改用二进制包安装 Node.js 20…"
   cd /tmp
   if curl -fsSL --retry 3 -o node.tar.xz https://cdn.npmmirror.com/binaries/node/v20.18.1/node-v20.18.1-linux-x64.tar.xz; then
@@ -88,7 +95,7 @@ if [ -z "$NODE_BIN" ] || [ "$("$NODE_BIN" -v 2>/dev/null | cut -d. -f1 | tr -d v
     exit 1
   fi
 fi
-log "node $(node -v) / npm $(npm -v)"
+log "node $(node -v 2>/dev/null || echo unknown) / npm $(npm -v 2>/dev/null || echo unknown)"
 
 # ---- 2. 代码 ----
 log "2/7 拉取代码…"
@@ -147,6 +154,10 @@ node dist/db/migrate.js
 
 # ---- 6. systemd 服务 ----
 log "6/7 配置 systemd 服务…"
+NODE_EXEC="$(command -v node || true)"
+if [ -z "$NODE_EXEC" ] && [ -n "$NODE_BIN" ]; then NODE_EXEC="$NODE_BIN"; fi
+if [ ! -x "$NODE_EXEC" ]; then log "ERROR: 找不到 node 可执行文件，systemd 无法启动"; exit 1; fi
+log "systemd 使用 node: $NODE_EXEC"
 cat > /etc/systemd/system/assoc-saas.service << UNITEOF
 [Unit]
 Description=Assoc SaaS Backend
@@ -156,7 +167,7 @@ After=network.target
 Type=simple
 WorkingDirectory=$APP_DIR/backend
 EnvironmentFile=$APP_DIR/backend/.env
-ExecStart=/usr/bin/node dist/server.js
+ExecStart=$NODE_EXEC dist/server.js
 Restart=always
 RestartSec=5
 StandardOutput=append:/var/log/assoc-saas.log

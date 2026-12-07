@@ -125,6 +125,10 @@ location /assoc/api/ {
 location /payment-codes/ {
     proxy_pass http://127.0.0.1:PORT/payment-codes/;
 }
+location /assoc/super/ {
+    alias APPDIR/frontend/super/dist/;
+    try_files $uri $uri/ /assoc/super/index.html;
+}
 location /assoc/ {
     alias APPDIR/frontend/admin/dist/;
     try_files $uri $uri/ /assoc/index.html;
@@ -175,6 +179,10 @@ server {
     }
     location /payment-codes/ {
         proxy_pass http://127.0.0.1:PORT/payment-codes/;
+    }
+    location /assoc/super/ {
+        alias APPDIR/frontend/super/dist/;
+        try_files $uri $uri/ /assoc/super/index.html;
     }
     location /assoc/ {
         alias APPDIR/frontend/admin/dist/;

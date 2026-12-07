@@ -78,6 +78,45 @@ curl -X POST http://<host>/api/bridge/broadcast \
 
 群需先在秘书处后台「AI 秘书」页绑定（群 ID 与租户映射）。LLM 未配置 `LLM_API_KEY` 时为演示模式。
 
+## 部署到阿里云（子域名模式，推荐）
+
+各项目用独立二级子域名，互不干扰：
+
+| 域名 | 项目 | 服务器 |
+|---|---|---|
+| assoc.avandaai.com | 商协会云 SaaS | 39.108.105.89 |
+| atoms.avandaai.com | Atoms | 39.108.105.89 |
+| www.avandaai.com | 项目导航站 | 122.51.139.208 |
+
+**第 1 步：DNS 加 A 记录** → `assoc` 和 `atoms` 均指向 `39.108.105.89`
+
+**第 2 步：一键部署**
+
+```bash
+export GH_TOKEN=你的token
+curl -sL -H "Authorization: token $GH_TOKEN" \
+  https://raw.githubusercontent.com/guliwen8/assoc-saas/main/deploy/remote-install.sh \
+  | ssh -i ~/.ssh/tencent_ai_ed25519 root@39.108.105.89 "GH_TOKEN=$GH_TOKEN bash"
+```
+
+脚本自动完成：装 Node → 拉代码 → 构建前后端 → 生成 .env → 数据库迁移 →
+装 systemd 服务 → 写 Nginx 站点（server_name assoc.avandaai.com）→ 重载 → 健康检查。
+
+**访问地址**
+
+| 用途 | 地址 | 账号 |
+|---|---|---|
+| 秘书处后台 | http://assoc.avandaai.com/ | shaoxing-admin / shaoxing-ai-2026 |
+| 平台超管 | http://assoc.avandaai.com/super/ | super / assoc-admin-2026 |
+| 会员端 H5 | http://assoc.avandaai.com/wx/?tenantId=租户ID | 微信内访问 |
+
+**第 3 步：HTTPS**（解析生效后）
+
+```bash
+ssh -i ~/.ssh/tencent_ai_ed25519 root@39.108.105.89 \
+  "apt-get install -y certbot python3-certbot-nginx && certbot --nginx -d assoc.avandaai.com"
+```
+
 ## 部署到阿里云（与 Atoms 共机 39.108.105.89）
 
 ```bash

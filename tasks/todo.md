@@ -122,3 +122,18 @@
 
 
 
+
+# Task List: 数据库 PostgreSQL 切换 — 已完成 ✅
+
+- [x] Task DB-1: 连接层重写（pg Pool + prepare 适配：? 自动转 $n，tx 异步事务，schema 隔离）
+- [x] Task DB-2: 20 个业务/种子文件全量异步改写，8 处事务改 db.tx
+- [x] Task DB-3: 10 个迁移 SQL 转 PG 语法（strftime → to_char/date_trunc）
+- [x] Task DB-4: 测试基建（createTestDb/dropTestDb schema 隔离工厂，15 个测试文件迁移）
+- [x] Task DB-5: 配套（docker-compose.yml、.env DATABASE_URL、README 更新；better-sqlite3 → pg）
+- [x] 验证：tsc 严格模式通过；95 个测试在 PostgreSQL 16 上全绿（提交 99c7c29）
+
+## 进行中：第二批新功能（任务顺序）
+1. 会员名片（公开卡片 + 企业主页，wx 编辑/预览 + 秘书处公开开关）
+2. 消息中心（复用 notification_logs，会员端列表 + 已读 + 未读数 + 底部导航）
+3. 账单 Excel 导出（秘书处，staff 403）
+之后：活动照片墙、协会开通向导。

@@ -25,25 +25,24 @@ function resolveMigrationsDir(): string {
   throw new Error('MIGRATIONS_DIR_NOT_FOUND');
 }
 
-/** 幂等应用 migrations/ 下全部未应用的 .sql（按文件名递增排序） */
-export function runMigrations(db: DB, migrationsDir?: string): string[] {
+/** 幂等应用 migrations/ 下全部未应用的 .sql（按文件名递增排序），异步 PG 版本 */
+export async function runMigrations(db: DB, migrationsDir?: string): Promise<string[]> {
   const dir = migrationsDir ?? resolveMigrationsDir();
-  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+  await db.run(`CREATE TABLE IF NOT EXISTS schema_migrations (
     id TEXT PRIMARY KEY,
-    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    applied_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD') || 'T' || to_char(now() AT TIME ZONE 'UTC', 'HH24:MI:SS.MS') || 'Z')
   )`);
-  const applied = new Set(
-    (db.prepare('SELECT id FROM schema_migrations').all() as { id: string }[]).map(r => r.id)
-  );
+  const appliedRows = await db.query<{ id: string }>('SELECT id FROM schema_migrations');
+  const applied = new Set(appliedRows.map(r => r.id));
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
   const newlyApplied: string[] = [];
   for (const file of files) {
     if (applied.has(file)) continue;
     const sql = fs.readFileSync(path.join(dir, file), 'utf8');
-    db.transaction(() => {
-      db.exec(sql);
-      db.prepare('INSERT INTO schema_migrations (id) VALUES (?)').run(file);
-    })();
+    await db.tx(async (t) => {
+      await t.run(sql); // pg 驱动支持多语句批量执行
+      await t.run('INSERT INTO schema_migrations (id) VALUES ($1)', [file]);
+    });
     newlyApplied.push(file);
   }
   return newlyApplied;
@@ -52,7 +51,13 @@ export function runMigrations(db: DB, migrationsDir?: string): string[] {
 const isMain = process.argv[1]?.endsWith('migrate.ts');
 if (isMain) {
   const db = openDb();
-  const done = runMigrations(db);
-  console.log(done.length ? `已应用迁移: ${done.join(', ')}` : '无待应用迁移');
-  db.close();
+  runMigrations(db)
+    .then((done) => {
+      console.log(done.length ? `已应用迁移: ${done.join(', ')}` : '无待应用迁移');
+      return db.end();
+    })
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    });
 }

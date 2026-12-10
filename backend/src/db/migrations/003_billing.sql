@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS fee_items (
   amount_director INTEGER NOT NULL,  -- 理事标准（分）
   amount_vice INTEGER NOT NULL,      -- 副会长标准（分）
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
   UNIQUE (tenant_id, year, name)
 );
 
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS bills (
   paid_at TEXT,
   pay_method TEXT,                   -- wxpay / mock
   wx_transaction_id TEXT,            -- 微信支付单号（生产模式）
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
   UNIQUE (fee_item_id, member_id)
 );
 
@@ -35,5 +35,5 @@ CREATE TABLE IF NOT EXISTS dunning_notices (
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
   bill_id TEXT NOT NULL REFERENCES bills(id),
   channel TEXT NOT NULL DEFAULT 'placeholder',   -- 后续接 notifications：wxa_template / wechat_group
-  sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  sent_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 );

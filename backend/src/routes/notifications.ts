@@ -13,15 +13,15 @@ export function notificationsRouter(db: DB): Router {
   const r = Router();
 
   // 模板列表
-  r.get('/templates', requirePermission(false), (req: Request, res: Response) => {
+  r.get('/templates', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
-    res.json(db.prepare(
+    res.json(await db.prepare(
       'SELECT id, scene, name, content, wx_template_id, created_at FROM notification_templates WHERE tenant_id = ? ORDER BY created_at DESC'
     ).all(tenantId));
   });
 
   // 创建/更新模板（按租户+场景 upsert）
-  r.post('/templates', requirePermission(true), (req: Request, res: Response) => {
+  r.post('/templates', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
     const { scene, name, content, wxTemplateId } = req.body ?? {};
     if (
@@ -32,7 +32,7 @@ export function notificationsRouter(db: DB): Router {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    db.prepare(
+    await db.prepare(
       `INSERT INTO notification_templates (id, tenant_id, scene, name, content, wx_template_id) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(tenant_id, scene) DO UPDATE SET name = excluded.name, content = excluded.content, wx_template_id = excluded.wx_template_id`
     ).run(crypto.randomUUID(), tenantId, scene, name.trim(), content.trim(), wxTemplateId ?? null);
@@ -40,15 +40,15 @@ export function notificationsRouter(db: DB): Router {
   });
 
   // 发送记录列表
-  r.get('/logs', requirePermission(false), (req: Request, res: Response) => {
+  r.get('/logs', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
-    res.json(db.prepare(
+    res.json(await db.prepare(
       'SELECT id, scene, channel, receiver_openid, title, content, status, error, created_at FROM notification_logs WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200'
     ).all(tenantId));
   });
 
   // 测试发送：给定场景+变量（秘书处验证模板效果）
-  r.post('/send', requirePermission(true), (req: Request, res: Response) => {
+  r.post('/send', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
     const { scene, variables } = req.body ?? {};
     if (typeof scene !== 'string' || typeof variables !== 'object' || variables === null) {

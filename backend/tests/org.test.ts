@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -15,10 +15,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_org');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -29,7 +29,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_org'); });
 
 describe('组织架构', () => {
   let tenantA: { id: string; name: string };
@@ -40,7 +40,7 @@ describe('组织架构', () => {
   let memberId: string;
 
   beforeAll(async () => {
-    tenantA = seedTenant(db, '架构协会');
+    tenantA = await seedTenant(db, '架构协会');
     await seedUser(db, tenantA.id, 'o-admin', 'admin');
     await seedUser(db, tenantA.id, 'o-staff', 'staff');
     adminA = await loginAs(app, 'o-admin', 'Passw0rd-o-admin');
@@ -123,7 +123,7 @@ describe('组织架构', () => {
   });
 
   it('跨租户隔离：B 协会看不到 A 协会单元', async () => {
-    const tenantB = seedTenant(db, '架构协会B');
+    const tenantB = await seedTenant(db, '架构协会B');
     await seedUser(db, tenantB.id, 'ob-admin', 'admin');
     const adminB = await loginAs(app, 'ob-admin', 'Passw0rd-ob-admin');
     const tree = await supertest(app).get('/api/org/tree').set('Cookie', adminB);

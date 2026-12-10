@@ -6,7 +6,8 @@
 
 - 前端：React 18 + Vite（三个应用：`frontend/admin` 秘书处后台、`frontend/super` 平台超管、`frontend/wx` 会员端 H5）
 - 后端：Node.js + Express + TypeScript
-- 数据库：SQLite（UUID 主键、标准 SQL，可平滑迁 PostgreSQL）
+- 数据库：PostgreSQL 16（UUID 主键、schema 隔离测试；本地一键 Docker Compose）
+- 数据库：PostgreSQL 16（UUID 主键、schema 隔离测试；本地一键 Docker Compose）
 - 部署：阿里云 ECS + Nginx + HTTPS
 
 ## 快速开始
@@ -15,19 +16,22 @@
 # 1. 安装依赖（国内镜像更快）
 npm install --registry=https://registry.npmmirror.com
 
-# 2. 配置环境变量
-cp backend/.env.example backend/.env
-# 编辑 backend/.env：至少改 SESSION_SECRET、BRIDGE_TOKEN
+# 2. 启动 PostgreSQL（Docker Compose 一键启动，数据持久化到 named volume）
+docker compose up -d
 
-# 3. 初始化数据库（幂等，可重复执行）
+# 3. 配置环境变量
+cp backend/.env.example backend/.env
+# 编辑 backend/.env：至少改 SESSION_SECRET、BRIDGE_TOKEN、DATABASE_URL
+
+# 4. 初始化数据库（幂等，可重复执行）
 npm run migrate
 
-# 4. 本地开发
+# 5. 本地开发
 npm run dev                                # 后端 :3000，秘书处后台 :5173
 npm run dev --workspace frontend/super    # 超管后台 :5174
 npm run dev --workspace frontend/wx       # 会员端 :5175
 
-# 5. 测试与构建
+# 6. 测试与构建（测试需 DATABASE_URL 指向测试库，schema 按文件自动隔离）
 npm test
 npm run test:coverage
 npm run build

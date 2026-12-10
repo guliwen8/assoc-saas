@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -15,10 +15,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_isolation');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -29,7 +29,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_isolation'); });
 
 describe('租户隔离（安全关卡）', () => {
   let tenantA: { id: string; name: string };
@@ -39,8 +39,8 @@ describe('租户隔离（安全关卡）', () => {
   let superCookie: string;
 
   beforeAll(async () => {
-    tenantA = seedTenant(db, '协会A');
-    tenantB = seedTenant(db, '协会B');
+    tenantA = await seedTenant(db, '协会A');
+    tenantB = await seedTenant(db, '协会B');
     await seedUser(db, tenantA.id, 'admin-a', 'admin');
     await seedUser(db, tenantB.id, 'admin-b', 'admin');
     adminA = await loginAs(app, 'admin-a', 'Passw0rd-admin-a');
@@ -66,17 +66,17 @@ describe('租户隔离（安全关卡）', () => {
   });
 
   it('停用租户后已有 session 也被实时拦截 TENANT_DISABLED', async () => {
-    db.prepare("UPDATE tenants SET status = 'disabled' WHERE id = ?").run(tenantB.id);
+    await db.prepare("UPDATE tenants SET status = 'disabled' WHERE id = ?").run(tenantB.id);
     const res = await supertest(app).get('/api/members').set('Cookie', adminB);
     expect(res.status).toBe(403);
     expect(res.body.error).toBe('TENANT_DISABLED');
-    db.prepare("UPDATE tenants SET status = 'active' WHERE id = ?").run(tenantB.id);
+    await db.prepare("UPDATE tenants SET status = 'active' WHERE id = ?").run(tenantB.id);
     const resAgain = await supertest(app).get('/api/members').set('Cookie', adminB);
     expect(resAgain.status).toBe(200);
   });
 
   it('过期租户已有 session 被实时拦截 TENANT_EXPIRED', async () => {
-    db.prepare("UPDATE tenants SET subscription_expires_at = '2020-01-01T00:00:00Z' WHERE id = ?").run(tenantB.id);
+    await db.prepare("UPDATE tenants SET subscription_expires_at = '2020-01-01T00:00:00Z' WHERE id = ?").run(tenantB.id);
     const res = await supertest(app).get('/api/members').set('Cookie', adminB);
     expect(res.status).toBe(403);
     expect(res.body.error).toBe('TENANT_EXPIRED');
@@ -100,7 +100,7 @@ describe('角色权限矩阵（全组合）', () => {
   let superCookie: string;
 
   beforeAll(async () => {
-    const t = seedTenant(db, '矩阵协会');
+    const t = await seedTenant(db, '矩阵协会');
     await seedUser(db, t.id, 'staff-m', 'staff');
     await seedUser(db, t.id, 'admin-m', 'admin');
     staffCookie = await loginAs(app, 'staff-m', 'Passw0rd-staff-m');

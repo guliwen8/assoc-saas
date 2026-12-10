@@ -12,14 +12,14 @@ export function dashboardRouter(db: DB): Router {
   const r = Router();
 
   // 总览：会员/收缴/通知核心指标
-  r.get('/overview', requirePermission(false), (req: Request, res: Response) => {
+  r.get('/overview', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
 
-    const members = db.prepare(
-      "SELECT COUNT(*) AS total, COUNT(CASE WHEN created_at >= strftime('%Y-%m-01', 'now') THEN 1 END) AS new_this_month FROM members WHERE tenant_id = ? AND status = 'active'"
+    const members = await db.prepare(
+      "SELECT COUNT(*) AS total, COUNT(CASE WHEN created_at >= to_char(date_trunc('month', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD') THEN 1 END) AS new_this_month FROM members WHERE tenant_id = ? AND status = 'active'"
     ).get(tenantId) as { total: number; new_this_month: number };
 
-    const bills = db.prepare(
+    const bills = await db.prepare(
       `SELECT
          COALESCE(SUM(CASE WHEN status != 'void' THEN amount END), 0) AS receivable,
          COALESCE(SUM(CASE WHEN status = 'paid' THEN amount END), 0) AS received,
@@ -27,8 +27,8 @@ export function dashboardRouter(db: DB): Router {
        FROM bills WHERE tenant_id = ?`
     ).get(tenantId) as { receivable: number; received: number; pending_count: number };
 
-    const notifications = db.prepare(
-      "SELECT COUNT(*) AS sent_this_month FROM notification_logs WHERE tenant_id = ? AND created_at >= strftime('%Y-%m-01', 'now')"
+    const notifications = await db.prepare(
+      "SELECT COUNT(*) AS sent_this_month FROM notification_logs WHERE tenant_id = ? AND created_at >= to_char(date_trunc('month', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD')"
     ).get(tenantId) as { sent_this_month: number };
 
     const rate = bills.receivable > 0 ? Math.round((bills.received / bills.receivable) * 100) : null;
@@ -41,7 +41,7 @@ export function dashboardRouter(db: DB): Router {
   });
 
   // 趋势：近 6 个月会员增长与缴费金额按月聚合
-  r.get('/trend', requirePermission(false), (req: Request, res: Response) => {
+  r.get('/trend', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
 
     // 6 个月首日列表（YYYY-MM-01）
@@ -52,13 +52,13 @@ export function dashboardRouter(db: DB): Router {
       months.push(d.toISOString().slice(0, 10));
     }
 
-    const memberRows = db.prepare(
-      `SELECT strftime('%Y-%m', created_at) AS ym, COUNT(*) AS c FROM members
+    const memberRows = await db.prepare(
+      `SELECT to_char(created_at::timestamp, 'YYYY-MM') AS ym, COUNT(*) AS c FROM members
        WHERE tenant_id = ? AND status != 'removed' GROUP BY ym`
     ).all(tenantId) as Array<{ ym: string; c: number }>;
 
-    const paidRows = db.prepare(
-      `SELECT strftime('%Y-%m', paid_at) AS ym, COALESCE(SUM(amount), 0) AS s FROM bills
+    const paidRows = await db.prepare(
+      `SELECT to_char(paid_at::timestamp, 'YYYY-MM') AS ym, COALESCE(SUM(amount), 0) AS s FROM bills
        WHERE tenant_id = ? AND status = 'paid' AND paid_at IS NOT NULL GROUP BY ym`
     ).all(tenantId) as Array<{ ym: string; s: number }>;
 

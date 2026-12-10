@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -17,10 +17,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_paycode');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -33,7 +33,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_paycode'); });
 
 describe('收款码模式', () => {
   let tenant: { id: string; name: string };
@@ -42,7 +42,7 @@ describe('收款码模式', () => {
   let billId: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, '收款协会');
+    tenant = await seedTenant(db, '收款协会');
     await seedUser(db, tenant.id, 'pc-admin', 'admin');
     admin = await loginAs(app, 'pc-admin', 'Passw0rd-pc-admin');
     const m = await supertest(app).post('/api/members').set('Cookie', admin)
@@ -68,7 +68,7 @@ describe('收款码模式', () => {
     const agent = supertest.agent(app);
     await agent.get('/api/auth/wx/oauth');
     await agent.post('/api/auth/wx/bind').send({ tenantId: tenant.id, phone: '13777000001', name: '付款会员' });
-    db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13777000001');
+    await db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13777000001');
     const res = await agent.get('/api/billing/my/payment-code');
     expect(res.status).toBe(200);
     expect(res.body.image_url).toBe('/payment-codes/qr.png');
@@ -79,7 +79,7 @@ describe('收款码模式', () => {
     const agent = supertest.agent(app);
     await agent.get('/api/auth/wx/oauth');
     await agent.post('/api/auth/wx/bind').send({ tenantId: tenant.id, phone: '13777000001', name: '付款会员' });
-    db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13777000001');
+    await db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13777000001');
 
     const submit = await agent.post(`/api/billing/submit-payment/${billId}`).send({ note: '已微信转账 500 元' });
     expect(submit.status).toBe(200);
@@ -103,11 +103,11 @@ describe('收款码模式', () => {
     const agent = supertest.agent(app);
     await agent.get('/api/auth/wx/oauth');
     await agent.post('/api/auth/wx/bind').send({ tenantId: tenant.id, phone: '13777000001', name: '付款会员' });
-    db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13777000001');
+    await db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13777000001');
     // 再造一张账单用于驳回用例
     const m2 = await supertest(app).post('/api/members').set('Cookie', admin)
       .send({ name: '驳回会员', phone: '13777000002' });
-    db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(m2.body.id, '13777000001');
+    await db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(m2.body.id, '13777000001');
     const fee2 = await supertest(app).post('/api/billing/fee-items').set('Cookie', admin)
       .send({ name: '2027 会费', year: 2027, amountRegular: 60000, amountDirector: 120000, amountVice: 240000 });
     await supertest(app).post('/api/billing/bills/generate').set('Cookie', admin).send({ feeItemId: fee2.body.id });

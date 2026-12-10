@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -17,10 +17,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_notify');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -32,7 +32,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_notify'); });
 
 describe('模板渲染', () => {
   it('{{var}} 占位替换，未知变量按空串', () => {
@@ -48,7 +48,7 @@ describe('模板管理与发送记录', () => {
   let staff: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, '通知协会');
+    tenant = await seedTenant(db, '通知协会');
     await seedUser(db, tenant.id, 'n-admin', 'admin');
     await seedUser(db, tenant.id, 'n-staff', 'staff');
     admin = await loginAs(app, 'n-admin', 'Passw0rd-n-admin');
@@ -115,7 +115,7 @@ describe('模板管理与发送记录', () => {
     expect(contents).toContain('催缴对象');
 
     // dunning_notices 审计表也留痕
-    const audit = db.prepare('SELECT COUNT(*) AS c FROM dunning_notices').get() as { c: number };
+    const audit = await db.prepare('SELECT COUNT(*) AS c FROM dunning_notices').get() as { c: number };
     expect(audit.c).toBe(1);
   });
 });

@@ -8,8 +8,8 @@ CREATE TABLE IF NOT EXISTS members (
   title TEXT,
   level TEXT NOT NULL DEFAULT 'regular' CHECK (level IN ('regular','director','vice_president')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','pending','removed')),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+  updated_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 );
 
 -- 租户内手机号唯一（允许 NULL）
@@ -27,5 +27,5 @@ CREATE TABLE IF NOT EXISTS membership_applications (
   reviewed_by TEXT REFERENCES users(id),
   reviewed_at TEXT,
   wx_openid TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 );

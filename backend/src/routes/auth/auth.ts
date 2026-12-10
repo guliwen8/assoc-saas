@@ -21,13 +21,13 @@ declare module 'express-session' {
 export function authRouter(db: DB): Router {
   const r = Router();
 
-  r.post('/login', (req: Request, res: Response) => {
+  r.post('/login', async (req: Request, res: Response) => {
     const { username, password } = req.body ?? {};
     if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    const row = db.prepare('SELECT * FROM users WHERE username = ?').get(username) as
+    const row = await db.prepare('SELECT * FROM users WHERE username = ?').get(username) as
       | (Record<string, string> & { tenant_id: string | null })
       | undefined;
     if (!row || !verifyPassword(password, row.password_hash)) {
@@ -37,7 +37,7 @@ export function authRouter(db: DB): Router {
 
     // 租户状态检查：停用/过期协会的成员禁止登录
     if (row.tenant_id) {
-      const tenant = db.prepare('SELECT status, subscription_expires_at FROM tenants WHERE id = ?').get(row.tenant_id) as
+      const tenant = await db.prepare('SELECT status, subscription_expires_at FROM tenants WHERE id = ?').get(row.tenant_id) as
         | { status: string; subscription_expires_at: string }
         | undefined;
       if (!tenant || tenant.status === 'disabled') {
@@ -60,11 +60,11 @@ export function authRouter(db: DB): Router {
     res.json({ id: row.id, username: row.username, role: row.role, displayName: row.display_name, tenantId: row.tenant_id });
   });
 
-  r.post('/logout', (req: Request, res: Response) => {
+  r.post('/logout', async (req: Request, res: Response) => {
     req.session.destroy(() => res.json({ ok: true }));
   });
 
-  r.get('/me', (req: Request, res: Response) => {
+  r.get('/me', async (req: Request, res: Response) => {
     if (!req.session.user) {
       res.status(401).json({ error: 'UNAUTHORIZED' });
       return;
@@ -73,7 +73,7 @@ export function authRouter(db: DB): Router {
   });
 
   // 修改密码：验证旧密码，新密码至少 8 位；成功后销毁 session 强制重登
-  r.post('/change-password', (req: Request, res: Response) => {
+  r.post('/change-password', async (req: Request, res: Response) => {
     const user = req.session.user;
     if (!user) {
       res.status(401).json({ error: 'UNAUTHORIZED' });
@@ -87,14 +87,14 @@ export function authRouter(db: DB): Router {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as
+    const row = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as
       | { password_hash: string }
       | undefined;
     if (!row || !verifyPassword(oldPassword, row.password_hash)) {
       res.status(401).json({ error: 'INVALID_CREDENTIALS' });
       return;
     }
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
+    await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
     req.session.destroy(() => res.json({ ok: true }));
   });
 

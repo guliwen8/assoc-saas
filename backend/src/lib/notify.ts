@@ -29,9 +29,9 @@ export function renderTemplate(content: string, variables: Record<string, string
 }
 
 /** 按场景取模板；租户未配置时返回 null（调用方决定是否用系统默认文案） */
-export function getTemplate(db: DB, tenantId: string, scene: string):
-  { name: string; content: string; wx_template_id: string | null } | null {
-  const row = db.prepare(
+export async function getTemplate(db: DB, tenantId: string, scene: string):
+  Promise<{ name: string; content: string; wx_template_id: string | null } | null> {
+  const row = await db.prepare(
     'SELECT name, content, wx_template_id FROM notification_templates WHERE tenant_id = ? AND scene = ?'
   ).get(tenantId, scene) as { name: string; content: string; wx_template_id: string | null } | undefined;
   return row ?? null;
@@ -39,7 +39,7 @@ export function getTemplate(db: DB, tenantId: string, scene: string):
 
 /** 核心发送函数：供各业务模块调用 */
 export async function sendNotification(db: DB, input: NotifyInput): Promise<NotifyResult> {
-  const tpl = getTemplate(db, input.tenantId, input.scene);
+  const tpl = await getTemplate(db, input.tenantId, input.scene);
   const title = tpl?.name ?? input.scene;
   const content = tpl
     ? renderTemplate(tpl.content, input.variables)
@@ -57,7 +57,7 @@ export async function sendNotification(db: DB, input: NotifyInput): Promise<Noti
     error = 'WXA_TEMPLATE_PENDING';
   }
 
-  db.prepare(
+  await db.prepare(
     'INSERT INTO notification_logs (id, tenant_id, scene, channel, receiver_openid, receiver_member_id, title, content, status, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).run(
     crypto.randomUUID(), input.tenantId, input.scene, channel,

@@ -2,10 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -16,11 +13,10 @@ let app: Express;
 let db: DB;
 let dbPath: string;
 
-beforeAll(() => {
-  dbPath = path.join(os.tmpdir(), `auth-${Date.now()}.db`);
-  db = openDb(dbPath);
+beforeAll(async () => {
+  db = await createTestDb('t_auth');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -28,9 +24,8 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => {
-  db.close();
-  try { fs.unlinkSync(dbPath); } catch { /* ignore */ }
+afterAll(async () => {
+  await dropTestDb(db, 't_auth');
 });
 
 describe('POST /api/auth/login', () => {
@@ -54,17 +49,17 @@ describe('POST /api/auth/login', () => {
   });
 
   it('到期租户成员登录被拦截 TENANT_EXPIRED', async () => {
-    const t = seedTenant(db, '过期协会', '2020-01-01T00:00:00Z');
-    seedUser(db, t.id, 'expired-user', 'admin');
+    const t = await seedTenant(db, '过期协会', '2020-01-01T00:00:00Z');
+    await seedUser(db, t.id, 'expired-user', 'admin');
     const res = await supertest(app).post('/api/auth/login').send({ username: 'expired-user', password: 'Passw0rd-expired-user' });
     expect(res.status).toBe(403);
     expect(res.body.error).toBe('TENANT_EXPIRED');
   });
 
   it('停用租户成员登录被拦截 TENANT_DISABLED', async () => {
-    const t = seedTenant(db, '停用协会');
-    seedUser(db, t.id, 'disabled-user', 'admin');
-    db.prepare("UPDATE tenants SET status = 'disabled' WHERE id = ?").run(t.id);
+    const t = await seedTenant(db, '停用协会');
+    await seedUser(db, t.id, 'disabled-user', 'admin');
+    await db.prepare("UPDATE tenants SET status = 'disabled' WHERE id = ?").run(t.id);
     const res = await supertest(app).post('/api/auth/login').send({ username: 'disabled-user', password: 'Passw0rd-disabled-user' });
     expect(res.status).toBe(403);
     expect(res.body.error).toBe('TENANT_DISABLED');
@@ -73,8 +68,8 @@ describe('POST /api/auth/login', () => {
 
 describe('GET /api/auth/me + POST /api/auth/logout', () => {
   it('登录后 me 返回当前用户，登出后 401', async () => {
-    const t = seedTenant(db, '正常协会');
-    seedUser(db, t.id, 'me-user', 'staff');
+    const t = await seedTenant(db, '正常协会');
+    await seedUser(db, t.id, 'me-user', 'staff');
     const cookie = await loginAs(app, 'me-user', 'Passw0rd-me-user');
     const me = await supertest(app).get('/api/auth/me').set('Cookie', cookie);
     expect(me.status).toBe(200);

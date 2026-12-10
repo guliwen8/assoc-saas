@@ -16,7 +16,7 @@ export function wxRouter(db: DB): Router {
   const r = Router();
 
   // 第一步：进入授权。真实模式重定向微信；mock 模式直接发 wx cookie
-  r.get('/oauth', (req: Request, res: Response) => {
+  r.get('/oauth', async (req: Request, res: Response) => {
     const mock = process.env.WX_MOCK === '1' || !process.env.WX_APPID;
     if (mock) {
       // openid 由前端传或随机生成，模拟微信 oauth 回调
@@ -50,14 +50,14 @@ export function wxRouter(db: DB): Router {
         return;
       }
       (req.session as any).wxOpenid = data.openid;
-      res.json({ openid: data.openid, bound: !!findBinding(db, data.openid) });
+      res.json({ openid: data.openid, bound: !!(await findBinding(db, data.openid)) });
     } catch {
       res.status(502).json({ error: 'INTERNAL_ERROR' });
     }
   });
 
   // 第三步：绑定（会员填手机号+姓名，占位匹配；identity 模块接入后匹配会员档案）
-  r.post('/bind', (req: Request, res: Response) => {
+  r.post('/bind', async (req: Request, res: Response) => {
     const openid = (req.session as any).wxOpenid as string | undefined;
     if (!openid) {
       res.status(401).json({ error: 'UNAUTHORIZED' });
@@ -68,12 +68,12 @@ export function wxRouter(db: DB): Router {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    const tenant = db.prepare('SELECT id FROM tenants WHERE id = ? AND status = ?').get(tenantId, 'active');
+    const tenant = await db.prepare('SELECT id FROM tenants WHERE id = ? AND status = ?').get(tenantId, 'active');
     if (!tenant) {
       res.status(404).json({ error: 'NOT_FOUND' });
       return;
     }
-    db.prepare(
+    await db.prepare(
       'INSERT INTO wx_bindings (id, tenant_id, openid, member_id, phone, name) VALUES (?, ?, ?, NULL, ?, ?) ' +
       'ON CONFLICT(tenant_id, openid) DO UPDATE SET phone = excluded.phone, name = excluded.name'
     ).run(crypto.randomUUID(), tenantId, openid, phone ?? null, name ?? null);
@@ -81,18 +81,18 @@ export function wxRouter(db: DB): Router {
   });
 
   // 查询绑定状态
-  r.get('/status', (req: Request, res: Response) => {
+  r.get('/status', async (req: Request, res: Response) => {
     const openid = (req.session as any).wxOpenid as string | undefined;
     if (!openid) {
       res.status(401).json({ error: 'UNAUTHORIZED' });
       return;
     }
-    const binding = findBinding(db, openid);
+    const binding = await findBinding(db, openid);
     res.json({ openid, bound: !!binding, binding });
   });
 
   // 微信端提交入会申请（identity 模块）：需微信会话，绑定后申请自动关联 openid
-  r.post('/apply', (req: Request, res: Response) => {
+  r.post('/apply', async (req: Request, res: Response) => {
     const openid = (req.session as any).wxOpenid as string | undefined;
     if (!openid) {
       res.status(401).json({ error: 'UNAUTHORIZED' });
@@ -107,13 +107,13 @@ export function wxRouter(db: DB): Router {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    const tenant = db.prepare('SELECT id FROM tenants WHERE id = ? AND status = ?').get(tenantId, 'active');
+    const tenant = await db.prepare('SELECT id FROM tenants WHERE id = ? AND status = ?').get(tenantId, 'active');
     if (!tenant) {
       res.status(404).json({ error: 'NOT_FOUND' });
       return;
     }
     const id = crypto.randomUUID();
-    db.prepare(
+    await db.prepare(
       "INSERT INTO membership_applications (id, tenant_id, name, phone, company, title, status, wx_openid) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
     ).run(id, tenantId, name.trim(), phone.trim(), company ?? null, title ?? null, openid);
     res.status(201).json({ ok: true, id });
@@ -122,6 +122,6 @@ export function wxRouter(db: DB): Router {
   return r;
 }
 
-function findBinding(db: DB, openid: string) {
-  return db.prepare('SELECT * FROM wx_bindings WHERE openid = ?').get(openid) as Record<string, unknown> | undefined;
+async function findBinding(db: DB, openid: string) {
+  return await db.prepare('SELECT * FROM wx_bindings WHERE openid = ?').get(openid) as Record<string, unknown> | undefined;
 }

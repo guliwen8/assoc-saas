@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -16,10 +16,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_identity');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -31,7 +31,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_identity'); });
 
 describe('会员 CRUD', () => {
   let tenantA: { id: string; name: string };
@@ -39,7 +39,7 @@ describe('会员 CRUD', () => {
   let staffA: string;
 
   beforeAll(async () => {
-    tenantA = seedTenant(db, '会员协会A');
+    tenantA = await seedTenant(db, '会员协会A');
     await seedUser(db, tenantA.id, 'm-admin', 'admin');
     await seedUser(db, tenantA.id, 'm-staff', 'staff');
     adminA = await loginAs(app, 'm-admin', 'Passw0rd-m-admin');
@@ -80,7 +80,7 @@ describe('会员 CRUD', () => {
   });
 
   it('B 协会管理员看不到 A 协会会员（隔离复验）', async () => {
-    const tenantB = seedTenant(db, '会员协会B');
+    const tenantB = await seedTenant(db, '会员协会B');
     await seedUser(db, tenantB.id, 'mb-admin', 'admin');
     const adminB = await loginAs(app, 'mb-admin', 'Passw0rd-mb-admin');
     const res = await supertest(app).get('/api/members').set('Cookie', adminB);
@@ -94,7 +94,7 @@ describe('入会申请闭环（微信端提交 → 秘书处审批）', () => {
   let adminCookie: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, '入会协会');
+    tenant = await seedTenant(db, '入会协会');
     await seedUser(db, tenant.id, 'apply-admin', 'admin');
     adminCookie = await loginAs(app, 'apply-admin', 'Passw0rd-apply-admin');
   });
@@ -123,7 +123,7 @@ describe('入会申请闭环（微信端提交 → 秘书处审批）', () => {
     // 会员档案存在，且微信绑定已关联 member_id
     const members = await supertest(app).get('/api/members').set('Cookie', adminCookie);
     expect(JSON.stringify(members.body)).toContain('钱会员');
-    const bindingRow = db.prepare('SELECT member_id FROM wx_bindings WHERE member_id = ?').get(memberId);
+    const bindingRow = await db.prepare('SELECT member_id FROM wx_bindings WHERE member_id = ?').get(memberId);
     expect(bindingRow).toBeTruthy();
   });
 

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -18,12 +18,12 @@ let app: Express;
 let db: DB;
 const BRIDGE_TOKEN = 'test-bridge-token';
 
-beforeAll(() => {
+beforeAll(async () => {
   process.env.BRIDGE_TOKEN = BRIDGE_TOKEN;
   delete process.env.LLM_API_KEY; // 强制 mock LLM
-  db = openDb(':memory:');
+  db = await createTestDb('t_ai');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -36,7 +36,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_ai'); });
 
 describe('AI 秘书配置与桥接', () => {
   let tenant: { id: string; name: string };
@@ -44,7 +44,7 @@ describe('AI 秘书配置与桥接', () => {
   let memberId: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, 'AI协会');
+    tenant = await seedTenant(db, 'AI协会');
     await seedUser(db, tenant.id, 'ai-admin', 'admin');
     admin = await loginAs(app, 'ai-admin', 'Passw0rd-ai-admin');
     const m = await supertest(app).post('/api/members').set('Cookie', admin).send({ name: '群会员甲', phone: '13910000001' });
@@ -100,7 +100,7 @@ describe('AI 秘书配置与桥接', () => {
     expect(msg.body.reply).toContain((50000 / 100).toFixed(2));   // 500.00 元
 
     // 会话记录已落库
-    const convCount = db.prepare("SELECT COUNT(*) AS c FROM ai_conversations WHERE group_id = 'g-main'").get() as { c: number };
+    const convCount = await db.prepare("SELECT COUNT(*) AS c FROM ai_conversations WHERE group_id = 'g-main'").get() as { c: number };
     expect(convCount.c).toBeGreaterThanOrEqual(2);   // inbound + outbound
   });
 

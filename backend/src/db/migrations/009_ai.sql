@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS ai_group_bindings (
   group_id TEXT NOT NULL UNIQUE,           -- 微信群/企微群 ID
   group_name TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL DEFAULT 'personal' CHECK (source IN ('personal','wecom')),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 );
 
 -- 对话与播报记录（审计）
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
   direction TEXT NOT NULL CHECK (direction IN ('inbound','outbound')),
   content TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'chat' CHECK (kind IN ('chat','query','broadcast','error')),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_ai_conv ON ai_conversations(tenant_id, group_id, created_at DESC);

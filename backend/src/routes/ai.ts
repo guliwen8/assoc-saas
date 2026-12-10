@@ -12,11 +12,11 @@ export function aiRouter(db: DB): Router {
   const r = Router();
 
   // 配置读取（开关/人格/群绑定）
-  r.get('/config', requirePermission(false), (req: Request, res: Response) => {
+  r.get('/config', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
-    const row = db.prepare('SELECT enabled, persona FROM ai_configs WHERE tenant_id = ?').get(tenantId) as
+    const row = await db.prepare('SELECT enabled, persona FROM ai_configs WHERE tenant_id = ?').get(tenantId) as
       | { enabled: number; persona: string } | undefined;
-    const bindings = db.prepare('SELECT group_id, group_name, source FROM ai_group_bindings WHERE tenant_id = ?')
+    const bindings = await db.prepare('SELECT group_id, group_name, source FROM ai_group_bindings WHERE tenant_id = ?')
       .all(tenantId) as Array<{ group_id: string; group_name: string; source: string }>;
     res.json({
       enabled: !!row?.enabled,
@@ -26,21 +26,21 @@ export function aiRouter(db: DB): Router {
   });
 
   // 配置保存（开关+人格）
-  r.put('/config', requirePermission(true), (req: Request, res: Response) => {
+  r.put('/config', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
     const { enabled, persona } = req.body ?? {};
     if (typeof enabled !== 'boolean' || typeof persona !== 'string' || !persona.trim()) {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    db.prepare(
+    await db.prepare(
       'INSERT INTO ai_configs (tenant_id, enabled, persona) VALUES (?, ?, ?) ON CONFLICT(tenant_id) DO UPDATE SET enabled = excluded.enabled, persona = excluded.persona'
     ).run(tenantId, enabled ? 1 : 0, persona.trim());
     res.json({ ok: true });
   });
 
   // 绑定群（群 ID → 租户映射）
-  r.post('/bindings', requirePermission(true), (req: Request, res: Response) => {
+  r.post('/bindings', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
     const { groupId, groupName, source } = req.body ?? {};
     if (
@@ -51,7 +51,7 @@ export function aiRouter(db: DB): Router {
       return;
     }
     try {
-      db.prepare('INSERT INTO ai_group_bindings (id, tenant_id, group_id, group_name, source) VALUES (?, ?, ?, ?, ?)')
+      await db.prepare('INSERT INTO ai_group_bindings (id, tenant_id, group_id, group_name, source) VALUES (?, ?, ?, ?, ?)')
         .run(crypto.randomUUID(), tenantId, groupId.trim(), groupName ?? '', source ?? 'personal');
     } catch {
       res.status(409).json({ error: 'VALIDATION_ERROR', detail: 'GROUP_ALREADY_BOUND' });
@@ -61,9 +61,9 @@ export function aiRouter(db: DB): Router {
   });
 
   // 解绑群
-  r.delete('/bindings/:groupId', requirePermission(true), (req: Request, res: Response) => {
+  r.delete('/bindings/:groupId', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
-    const info = db.prepare('DELETE FROM ai_group_bindings WHERE group_id = ? AND tenant_id = ?')
+    const info = await db.prepare('DELETE FROM ai_group_bindings WHERE group_id = ? AND tenant_id = ?')
       .run(req.params.groupId, tenantId);
     if (info.changes === 0) {
       res.status(404).json({ error: 'NOT_FOUND' });

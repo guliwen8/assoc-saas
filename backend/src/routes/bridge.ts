@@ -27,14 +27,14 @@ export function bridgeRouter(db: DB): Router {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    const binding = db.prepare('SELECT tenant_id FROM ai_group_bindings WHERE group_id = ?').get(groupId) as
+    const binding = await db.prepare('SELECT tenant_id FROM ai_group_bindings WHERE group_id = ?').get(groupId) as
       | { tenant_id: string } | undefined;
     if (!binding) {
       res.json({ reply: null, detail: 'GROUP_NOT_BOUND' });
       return;
     }
     if (typeof groupName === 'string' && groupName) {
-      db.prepare('UPDATE ai_group_bindings SET group_name = ? WHERE group_id = ?').run(groupName, groupId);
+      await db.prepare('UPDATE ai_group_bindings SET group_name = ? WHERE group_id = ?').run(groupName, groupId);
     }
     const result = await handleGroupMessage(db, {
       tenantId: binding.tenant_id, groupId, speaker, text,
@@ -43,14 +43,14 @@ export function bridgeRouter(db: DB): Router {
   });
 
   // 平台主动下发播报（催缴/活动提醒等调用）
-  r.post('/broadcast', (req: Request, res: Response) => {
+  r.post('/broadcast', async (req: Request, res: Response) => {
     if (!checkToken(req, res)) return;
     const { groupId, content } = req.body ?? {};
     if (typeof groupId !== 'string' || !groupId || typeof content !== 'string' || !content) {
       res.status(400).json({ error: 'VALIDATION_ERROR' });
       return;
     }
-    const binding = db.prepare('SELECT tenant_id FROM ai_group_bindings WHERE group_id = ?').get(groupId) as
+    const binding = await db.prepare('SELECT tenant_id FROM ai_group_bindings WHERE group_id = ?').get(groupId) as
       | { tenant_id: string } | undefined;
     if (!binding) {
       res.status(404).json({ error: 'NOT_FOUND' });

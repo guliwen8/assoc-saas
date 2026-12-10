@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -16,10 +16,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_marketplace');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -31,7 +31,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_marketplace'); });
 
 describe('供需对接', () => {
   let tenantA: { id: string; name: string };
@@ -41,7 +41,7 @@ describe('供需对接', () => {
   let pendingId: string;
 
   beforeAll(async () => {
-    tenantA = seedTenant(db, '对接协会');
+    tenantA = await seedTenant(db, '对接协会');
     await seedUser(db, tenantA.id, 'mk-admin', 'admin');
     await seedUser(db, tenantA.id, 'mk-staff', 'staff');
     adminA = await loginAs(app, 'mk-admin', 'Passw0rd-mk-admin');
@@ -54,7 +54,7 @@ describe('供需对接', () => {
     const agent = supertest.agent(app);
     await agent.get('/api/auth/wx/oauth');
     await agent.post('/api/auth/wx/bind').send({ tenantId: tenantA.id, phone: '13000000001', name: '商机会员' });
-    db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13000000001');
+    await db.prepare('UPDATE wx_bindings SET member_id = ? WHERE phone = ?').run(memberId, '13000000001');
 
     const pub = await agent.post('/api/marketplace/publish')
       .send({ contact: '138xxxx', type: 'supply', title: '供应一批包装材料', detail: '月供 10 万件，价格优惠' });
@@ -99,7 +99,7 @@ describe('供需对接', () => {
     expect(dir.status).toBe(200);
     expect(JSON.stringify(dir.body)).toContain('商机会员');
 
-    const tenantB = seedTenant(db, '对接协会B');
+    const tenantB = await seedTenant(db, '对接协会B');
     await seedUser(db, tenantB.id, 'mkb-admin', 'admin');
     const adminB = await loginAs(app, 'mkb-admin', 'Passw0rd-mkb-admin');
     const dirB = await supertest(app).get('/api/marketplace/directory').set('Cookie', adminB);

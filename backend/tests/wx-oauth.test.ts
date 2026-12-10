@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -14,10 +14,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_wx');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -27,14 +27,14 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_wx'); });
 
 describe('微信 OpenID 绑定通道（mock 模式）', () => {
   let tenant: { id: string; name: string };
   let adminCookie: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, '微信协会');
+    tenant = await seedTenant(db, '微信协会');
     await seedUser(db, tenant.id, 'wx-admin', 'admin');
     adminCookie = await loginAs(app, 'wx-admin', 'Passw0rd-wx-admin');
   });

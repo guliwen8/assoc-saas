@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -16,10 +16,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_billing');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: wxSessionCookie() }));
@@ -35,7 +35,7 @@ function wxSessionCookie(): object {
   return { httpOnly: true };
 }
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_billing'); });
 
 describe('费项与账单（秘书处）', () => {
   let tenant: { id: string; name: string };
@@ -43,7 +43,7 @@ describe('费项与账单（秘书处）', () => {
   let staff: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, '收费协会');
+    tenant = await seedTenant(db, '收费协会');
     await seedUser(db, tenant.id, 'b-admin', 'admin');
     await seedUser(db, tenant.id, 'b-staff', 'staff');
     admin = await loginAs(app, 'b-admin', 'Passw0rd-b-admin');
@@ -94,7 +94,7 @@ describe('会员端支付（mock 模式闭环）', () => {
   let admin: string;
 
   beforeAll(async () => {
-    tenant = seedTenant(db, '支付协会');
+    tenant = await seedTenant(db, '支付协会');
     await seedUser(db, tenant.id, 'pay-admin', 'admin');
     admin = await loginAs(app, 'pay-admin', 'Passw0rd-pay-admin');
   });
@@ -110,7 +110,7 @@ describe('会员端支付（mock 模式闭环）', () => {
     await agent.get('/api/auth/wx/oauth');
     await agent.post('/api/auth/wx/bind').send({ tenantId: tenant.id, phone: '13600000001', name: '支付测试' });
     // 将绑定关联到会员档案（模拟审批通过时的关联动作）
-    db.prepare('UPDATE wx_bindings SET member_id = ? WHERE openid = (SELECT openid FROM wx_bindings WHERE phone = ? LIMIT 1)')
+    await db.prepare('UPDATE wx_bindings SET member_id = ? WHERE openid = (SELECT openid FROM wx_bindings WHERE phone = ? LIMIT 1)')
       .run(memberId, '13600000001');
 
     // 建费项+账单

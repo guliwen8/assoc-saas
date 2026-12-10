@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -17,10 +17,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_dashboard');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -33,7 +33,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_dashboard'); });
 
 describe('数据看板', () => {
   let tenantA: { id: string; name: string };
@@ -41,7 +41,7 @@ describe('数据看板', () => {
   let staffA: string;
 
   beforeAll(async () => {
-    tenantA = seedTenant(db, '看板协会');
+    tenantA = await seedTenant(db, '看板协会');
     await seedUser(db, tenantA.id, 'd-admin', 'admin');
     await seedUser(db, tenantA.id, 'd-staff', 'staff');
     adminA = await loginAs(app, 'd-admin', 'Passw0rd-d-admin');
@@ -73,10 +73,10 @@ describe('数据看板', () => {
     // 缴第一张（普通会员 200 分？不，20000 分=200 元）
     const bills = await supertest(app).get('/api/billing/bills').set('Cookie', adminA);
     const first = (bills.body as Array<{ id: string; amount: number }>)[0];
-    db.prepare("UPDATE bills SET status = 'paid', paid_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), pay_method = 'mock' WHERE id = ?").run(first.id);
+    await db.prepare("UPDATE bills SET status = 'paid', paid_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD') || 'T' || to_char(now() AT TIME ZONE 'UTC', 'HH24:MI:SS.MS') || 'Z', pay_method = 'mock' WHERE id = ?").run(first.id);
 
     // B 协会再种一个会员，确保 A 看板不含 B
-    const tenantB = seedTenant(db, '看板协会B');
+    const tenantB = await seedTenant(db, '看板协会B');
     await seedUser(db, tenantB.id, 'db-admin', 'admin');
     const adminB = await loginAs(app, 'db-admin', 'Passw0rd-db-admin');
     await supertest(app).post('/api/members').set('Cookie', adminB).send({ name: '别会会员', phone: '13400000009' });

@@ -24,7 +24,7 @@ declare module 'express-serve-static-core' {
 const WHITELIST = ['/api/auth/login', '/api/auth/logout', '/api/auth/me', '/health', '/api/auth/wx', '/billing/my-bills', '/billing/pay', '/billing/my/payment-code', '/billing/submit-payment', '/activities/my', '/activities/join', '/activities/leave', '/portal/public', '/marketplace/publish', '/marketplace/public', '/bridge'];
 
 export function requireTenantContext(db: DB) {
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     const p = req.path;
     if (WHITELIST.some(w => p === w || p.startsWith(w + '/'))) return next();
     const user = req.session?.user as SessionUser | undefined;
@@ -34,7 +34,7 @@ export function requireTenantContext(db: DB) {
     }
     // 每次请求实时校验租户状态，防止停用/过期协会继续使用
     if (user.tenantId) {
-      const tenant = db.prepare('SELECT status, subscription_expires_at FROM tenants WHERE id = ?').get(user.tenantId) as
+      const tenant = await db.prepare('SELECT status, subscription_expires_at FROM tenants WHERE id = ?').get(user.tenantId) as
         | { status: string; subscription_expires_at: string }
         | undefined;
       if (!tenant || tenant.status === 'disabled') {

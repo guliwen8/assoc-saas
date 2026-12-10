@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import supertest from 'supertest';
 import express from 'express';
 import session from 'express-session';
-import { openDb, type DB } from '../src/db/db';
+import { createTestDb, dropTestDb, type DB } from './helpers';
 import { runMigrations } from '../src/db/migrate';
 import { seedSuperAdmin } from '../src/db/seed';
 import { authRouter } from '../src/routes/auth/auth';
@@ -14,10 +14,10 @@ import type { Express } from 'express';
 let app: Express;
 let db: DB;
 
-beforeAll(() => {
-  db = openDb(':memory:');
+beforeAll(async () => {
+  db = await createTestDb('t_portal');
   runMigrations(db);
-  seedSuperAdmin(db);
+  await seedSuperAdmin(db);
   const a = express();
   a.use(express.json());
   a.use(session({ secret: 'test-secret', resave: false, saveUninitialized: false, cookie: { httpOnly: true } }));
@@ -27,7 +27,7 @@ beforeAll(() => {
   app = a;
 });
 
-afterAll(() => { db.close(); });
+afterAll(async () => { await dropTestDb(db, 't_portal'); });
 
 describe('门户内容管理', () => {
   let tenantA: { id: string; name: string };
@@ -36,7 +36,7 @@ describe('门户内容管理', () => {
   let postId: string;
 
   beforeAll(async () => {
-    tenantA = seedTenant(db, '门户协会');
+    tenantA = await seedTenant(db, '门户协会');
     await seedUser(db, tenantA.id, 'p-admin', 'admin');
     await seedUser(db, tenantA.id, 'p-staff', 'staff');
     adminA = await loginAs(app, 'p-admin', 'Passw0rd-p-admin');
@@ -85,7 +85,7 @@ describe('公开浏览（白名单，无需登录）', () => {
   let adminB: string;
 
   beforeAll(async () => {
-    tenantB = seedTenant(db, '公开协会');
+    tenantB = await seedTenant(db, '公开协会');
     await seedUser(db, tenantB.id, 'pb-admin', 'admin');
     adminB = await loginAs(app, 'pb-admin', 'Passw0rd-pb-admin');
     await supertest(app).put('/api/portal/profile').set('Cookie', adminB).send({ intro: '公开协会介绍', contact: '123' });
@@ -108,9 +108,9 @@ describe('公开浏览（白名单，无需登录）', () => {
   });
 
   it('停用协会门户不可访问', async () => {
-    db.prepare("UPDATE tenants SET status = 'disabled' WHERE id = ?").run(tenantB.id);
+    await db.prepare("UPDATE tenants SET status = 'disabled' WHERE id = ?").run(tenantB.id);
     const profile = await supertest(app).get(`/api/portal/public/profile?tenantId=${tenantB.id}`);
     expect(profile.status).toBe(404);
-    db.prepare("UPDATE tenants SET status = 'active' WHERE id = ?").run(tenantB.id);
+    await db.prepare("UPDATE tenants SET status = 'active' WHERE id = ?").run(tenantB.id);
   });
 });

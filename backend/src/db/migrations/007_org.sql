@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS org_units (
   name TEXT NOT NULL,
   unit_type TEXT NOT NULL DEFAULT 'branch' CHECK (unit_type IN ('council','secretariat','branch','committee')),
   sort_order INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_org_units_tenant ON org_units(tenant_id, parent_id);
@@ -19,6 +19,6 @@ CREATE TABLE IF NOT EXISTS org_members (
   unit_id TEXT NOT NULL REFERENCES org_units(id),
   member_id TEXT NOT NULL REFERENCES members(id),
   title_in_unit TEXT NOT NULL DEFAULT '成员',
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
   UNIQUE (unit_id, member_id)
 );

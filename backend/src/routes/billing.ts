@@ -19,7 +19,7 @@ export function billingRouter(db: DB): Router {
   r.get('/fee-items', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
     const rows = await db.prepare(
-      'SELECT id, name, year, amount_regular, amount_director, amount_vice, status, created_at FROM fee_items WHERE tenant_id = ? ORDER BY year DESC, created_at DESC'
+      'SELECT id, name, year, amount_regular, amount_director, amount_vice, status, auto_renew, created_at FROM fee_items WHERE tenant_id = ? ORDER BY year DESC, created_at DESC'
     ).all(tenantId);
     res.json(rows);
   });
@@ -27,7 +27,7 @@ export function billingRouter(db: DB): Router {
   // 创建费项
   r.post('/fee-items', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
-    const { name, year, amountRegular, amountDirector, amountVice } = req.body ?? {};
+    const { name, year, amountRegular, amountDirector, amountVice, autoRenew } = req.body ?? {};
     if (
       typeof name !== 'string' || !name.trim() ||
       !Number.isInteger(year) ||
@@ -41,13 +41,22 @@ export function billingRouter(db: DB): Router {
     const id = crypto.randomUUID();
     try {
       await db.prepare(
-        "INSERT INTO fee_items (id, tenant_id, name, year, amount_regular, amount_director, amount_vice, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'active')"
-      ).run(id, tenantId, name.trim(), year, amountRegular, amountDirector, amountVice);
+        "INSERT INTO fee_items (id, tenant_id, name, year, amount_regular, amount_director, amount_vice, status, auto_renew) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)"
+      ).run(id, tenantId, name.trim(), year, amountRegular, amountDirector, amountVice, autoRenew ? 1 : 0);
     } catch {
       res.status(409).json({ error: 'VALIDATION_ERROR', detail: 'FEE_ITEM_DUPLICATED' });
       return;
     }
     res.status(201).json({ id });
+  });
+
+  // 生成本年度账单：按 auto_renew 费项滚动 + 幂等补账单（秘书处手动触发）
+  r.post('/auto-generate/run', requirePermission(true), async (req: Request, res: Response) => {
+    const tenantId = tenantIdOf(req);
+    const year = new Date().getFullYear();
+    const { processTenantForYear } = await import('../lib/auto-billing');
+    const r = await processTenantForYear(db, tenantId, year);
+    res.json({ year, ...r });
   });
 
   // ============ 账单 ============

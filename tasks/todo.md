@@ -137,3 +137,17 @@
 2. 消息中心（复用 notification_logs，会员端列表 + 已读 + 未读数 + 底部导航）
 3. 账单 Excel 导出（秘书处，staff 403）
 之后：活动照片墙、协会开通向导。
+
+# Task List: 第二批新功能 — 已完成 ✅（提交 a8dde22）
+
+- [x] Task F1: 会员名片（迁移 011 名片字段 + wx 编辑/公开浏览 + 秘书处公开开关）
+- [x] Task F2: 消息中心（notification_reads 已读表 + wx 列表/未读数/已读接口）
+- [x] Task F3: 账单 Excel 导出（/api/billing/export，staff 403，含合计行）
+- [x] Task F4: wx 端「我的名片」「消息」页接入底部导航；admin 会员页名片开关列
+- [x] Task F5: 集成测试 12 项（new-features.test.ts），全量 107 个测试 PG 全绿
+
+## 后续候选（待用户确认优先级）
+- [ ] 活动照片墙（activities V1.1 待办）
+- [ ] 协会开通向导（超管后台：套餐→费项模板→通知模板→邀请二维码）
+- [ ] 年度账单自动生成 + 自动催缴
+- [ ] 会长视角年度回顾页

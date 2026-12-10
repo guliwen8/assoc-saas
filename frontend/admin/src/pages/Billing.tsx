@@ -9,6 +9,7 @@ interface FeeItem {
   amount_director: number;
   amount_vice: number;
   status: string;
+  auto_renew?: number;
 }
 
 interface BillRow {
@@ -49,6 +50,7 @@ export default function Billing() {
   const [amountRegular, setAmountRegular] = useState('');
   const [amountDirector, setAmountDirector] = useState('');
   const [amountVice, setAmountVice] = useState('');
+  const [autoRenew, setAutoRenew] = useState(false);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -74,10 +76,11 @@ export default function Billing() {
           amountRegular: Math.round(Number(amountRegular) * 100),
           amountDirector: Math.round(Number(amountDirector) * 100),
           amountVice: Math.round(Number(amountVice) * 100),
+          autoRenew,
         }),
       });
       setMsg('费项已创建');
-      setName(''); setAmountRegular(''); setAmountDirector(''); setAmountVice('');
+      setName(''); setAmountRegular(''); setAmountDirector(''); setAmountVice(''); setAutoRenew(false);
       load();
     } catch (err) {
       setError(err instanceof ApiError ? (err.code === 'VALIDATION_ERROR' ? '请完整填写且金额大于 0' : err.code) : '网络异常');
@@ -89,6 +92,17 @@ export default function Billing() {
     const r = await api<{ created: number }>('/api/billing/bills/generate', { method: 'POST', body: JSON.stringify({ feeItemId }) });
     setMsg(`已生成 ${r.created} 张账单`);
     load();
+  }
+
+  async function runAutoGenerate() {
+    setMsg(''); setError('');
+    try {
+      const r = await api<{ year: number; rolled: number; bills: number }>('/api/billing/auto-generate/run', { method: 'POST' });
+      setMsg(`本年度账单处理完成：滚动费项 ${r.rolled} 个，新增账单 ${r.bills} 张`);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.code : '网络异常');
+    }
   }
 
   async function runDunning() {
@@ -117,17 +131,23 @@ export default function Billing() {
         <input style={input} placeholder="普通会员(元)" type="number" value={amountRegular} onChange={e => setAmountRegular(e.target.value)} />
         <input style={input} placeholder="理事(元)" type="number" value={amountDirector} onChange={e => setAmountDirector(e.target.value)} />
         <input style={input} placeholder="副会长(元)" type="number" value={amountVice} onChange={e => setAmountVice(e.target.value)} />
+        <label style={{ fontSize: 13, color: '#5b3a1e', display: 'flex', alignItems: 'center', gap: 4 }}>
+          <input type="checkbox" checked={autoRenew} onChange={e => setAutoRenew(e.target.checked)} />
+          每年自动生成
+        </label>
         <button style={btn} type="submit">创建费项</button>
       </form>
       {feeItems.map(f => (
         <div key={f.id} style={feeRow}>
           <b style={{ color: '#5b3a1e' }}>{f.name}</b>
           <span style={feeDetail}>普通 ¥{yuan(f.amount_regular)} / 理事 ¥{yuan(f.amount_director)} / 副会长 ¥{yuan(f.amount_vice)}</span>
+          {f.auto_renew ? <span style={autoTag}>每年自动</span> : null}
           <button style={miniBtn} onClick={() => generateBills(f.id)}>批量生成账单</button>
         </div>
       ))}
 
       <h3 style={h3}>账单</h3>
+      <button style={miniBtn} onClick={runAutoGenerate}>生成本年度账单</button>
       <button style={miniBtn} onClick={runDunning}>一键催缴（超期待缴）</button>
       <table style={table}>
         <thead>
@@ -169,3 +189,4 @@ const err: React.CSSProperties = { color: '#b3402a', fontSize: 13 };
 const ok: React.CSSProperties = { color: '#3d7a3d', fontSize: 13 };
 const feeRow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: '#fffaf3', borderRadius: 8, marginBottom: 6 };
 const feeDetail: React.CSSProperties = { color: '#7a5230', fontSize: 13 };
+const autoTag: React.CSSProperties = { fontSize: 12, color: '#3d7a3d', background: '#eaf3ea', borderRadius: 6, padding: '2px 8px' };

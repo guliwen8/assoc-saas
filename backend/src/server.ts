@@ -6,6 +6,7 @@ import { openDb } from './db/db';
 import { runMigrations } from './db/migrate';
 import { seedSuperAdmin } from './db/seed';
 import { seedShaoxingAssoc, seedShaoxingDemoData } from './db/seed-shaoxing';
+import { runAutoBilling } from './lib/auto-billing';
 import { authRouter } from './routes/auth/auth';
 import { wxRouter } from './routes/auth/wx';
 import { requireTenantContext } from './middleware/tenant';
@@ -29,11 +30,30 @@ const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
 
 // 数据库：启动时迁移 + 种子（测试用内存库由测试自行注入）
-const db = openDb(process.env.DB_PATH);
-runMigrations(db);
-seedSuperAdmin(db);
-seedShaoxingAssoc(db);
-seedShaoxingDemoData(db);
+const db = openDb(process.env.DATABASE_URL);
+
+// 异步启动：迁移/种子/自动账单完成后再监听端口（PG 切换后均为异步操作）
+async function startup(): Promise<void> {
+  await runMigrations(db);
+  await seedSuperAdmin(db);
+  await seedShaoxingAssoc(db);
+  await seedShaoxingDemoData(db);
+  // 年度账单自动生成：跨年滚动补账单（幂等，无 auto_renew 费项时不产生数据）
+  const r = await runAutoBilling(db);
+  if (r.feeItemsRolled || r.billsCreated) {
+    console.log(`[auto-billing] 滚出费项 ${r.feeItemsRolled} 个，新增账单 ${r.billsCreated} 张`);
+  }
+  if (r.errors.length) console.error('[auto-billing] 部分租户失败:', r.errors);
+
+  app.listen(PORT, () => {
+    console.log(`backend listening on :${PORT}`);
+  });
+}
+
+startup().catch(e => {
+  console.error('startup failed:', e);
+  process.exit(1);
+});
 
 app.use('/payment-codes', express.static(path.join(__dirname, '../public/payment-codes')));
 app.use(express.json());
@@ -84,9 +104,5 @@ app.use('/api/marketplace', marketplaceRouter(db));
 // AI 秘书（ai-secretary 模块）
 app.use('/api/ai', aiRouter(db));
 app.use('/api/bridge', bridgeRouter(db));
-
-app.listen(PORT, () => {
-  console.log(`backend listening on :${PORT}`);
-});
 
 export default app;

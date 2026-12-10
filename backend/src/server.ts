@@ -20,6 +20,7 @@ import { billingExportRouter } from './routes/billing-export';
 import { notificationsRouter } from './routes/notifications';
 import { dashboardRouter } from './routes/dashboard';
 import { activitiesRouter } from './routes/activities';
+import { activityPhotosRouter } from './routes/activity-photos';
 import { portalRouter } from './routes/portal';
 import { orgRouter } from './routes/org';
 import { marketplaceRouter } from './routes/marketplace';
@@ -56,6 +57,7 @@ startup().catch(e => {
 });
 
 app.use('/payment-codes', express.static(path.join(__dirname, '../public/payment-codes')));
+app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
 app.use(express.json());
 app.use(
   session({
@@ -95,6 +97,8 @@ app.use('/api/notifications', notificationsRouter(db));
 app.use('/api/dashboard', dashboardRouter(db));
 // 活动管理（activities 模块）
 app.use('/api/activities', activitiesRouter(db));
+// 活动照片墙（activities 扩展：秘书处上传/管理，公开浏览）
+app.use('/api/activities', activityPhotosRouter(db));
 // 协会门户（portal 模块）
 app.use('/api/portal', portalRouter(db));
 // 组织架构（org-structure 模块）

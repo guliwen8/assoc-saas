@@ -183,19 +183,29 @@ export function billingRouter(db: DB): Router {
 
   // ============ 催缴与统计 ============
 
-  // 催缴：对超期待缴账单真实调用 notifications 发送催缴通知
+  // 催缴：对待缴账单调用 notifications 发送催缴通知。
+  // 频控：同一账单 7 天内已催过则跳过（按 dunning_notices 最近一次 sent_at 判断），
+  // 防止秘书处反复点击造成对会员的重复打扰。
   r.post('/dunning/run', requirePermission(true), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
+    const DUNNING_COOLDOWN_DAYS = 7;
     const pending = await db.prepare(
-      `SELECT b.id, b.amount, m.name AS member_name, m.phone, wb.openid
+      `SELECT b.id, b.amount, m.name AS member_name, m.phone, wb.openid,
+              (SELECT MAX(d.sent_at) FROM dunning_notices d WHERE d.bill_id = b.id) AS last_dunned_at
        FROM bills b
        JOIN members m ON m.id = b.member_id
        LEFT JOIN wx_bindings wb ON wb.member_id = m.id AND wb.tenant_id = b.tenant_id
        WHERE b.tenant_id = ? AND b.status = 'pending'`
-    ).all(tenantId) as Array<{ id: string; amount: number; member_name: string; openid?: string }>;
+    ).all(tenantId) as Array<{ id: string; amount: number; member_name: string; openid?: string; last_dunned_at: string | null }>;
+
+    const cooldownMs = DUNNING_COOLDOWN_DAYS * 24 * 3600 * 1000;
+    const now = Date.now();
+    const eligible = pending.filter(b =>
+      !b.last_dunned_at || now - new Date(b.last_dunned_at).getTime() >= cooldownMs
+    );
 
     let sent = 0;
-    for (const b of pending) {
+    for (const b of eligible) {
       const result = await sendNotification(db, {
         tenantId,
         scene: 'dunning',
@@ -204,12 +214,12 @@ export function billingRouter(db: DB): Router {
       });
       if (result.ok) {
         sent++;
-        // 同步留催缴记录表（对账审计用）
+        // 同步留催缴记录表（对账审计 + 频控依据）
         await db.prepare("INSERT INTO dunning_notices (id, tenant_id, bill_id, channel) VALUES (?, ?, ?, ?)")
           .run(crypto.randomUUID(), tenantId, b.id, result.channel);
       }
     }
-    res.json({ sent, total: pending.length });
+    res.json({ sent, total: pending.length, skippedByCooldown: pending.length - eligible.length });
   });
 
   // 收缴统计：应收/实收/欠收

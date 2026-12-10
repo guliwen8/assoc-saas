@@ -9,6 +9,7 @@ interface MemberRow {
   title: string | null;
   level: 'regular' | 'director' | 'vice_president';
   status: string;
+  card_public?: number;
   created_at: string;
 }
 
@@ -61,6 +62,11 @@ export default function Members() {
   async function approve(id: string) { await api(`/api/members/applications/${id}/approve`, { method: 'POST' }); load(); }
   async function reject(id: string) { await api(`/api/members/applications/${id}/reject`, { method: 'POST' }); load(); }
 
+  async function toggleCardPublic(id: string, current: boolean) {
+    await api(`/api/members/${id}/card-public`, { method: 'PUT', body: JSON.stringify({ cardPublic: !current }) });
+    load();
+  }
+
   return (
     <div>
       <h2 style={h2}>会员管理</h2>
@@ -91,7 +97,7 @@ export default function Members() {
       {error && <p style={err}>{error}</p>}
       <table style={table}>
         <thead>
-          <tr><th style={th}>姓名</th><th style={th}>手机号</th><th style={th}>企业</th><th style={th}>职务</th><th style={th}>等级</th></tr>
+          <tr><th style={th}>姓名</th><th style={th}>手机号</th><th style={th}>企业</th><th style={th}>职务</th><th style={th}>等级</th><th style={th}>名片</th></tr>
         </thead>
         <tbody>
           {rows.map(r => (
@@ -101,6 +107,11 @@ export default function Members() {
               <td style={td}>{r.company ?? '—'}</td>
               <td style={td}>{r.title ?? '—'}</td>
               <td style={td}>{LEVEL_TEXT[r.level]}</td>
+              <td style={td}>
+                <button style={miniBtn} onClick={() => toggleCardPublic(r.id, !!r.card_public)}>
+                  {r.card_public ? '已公开' : '未公开'}
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

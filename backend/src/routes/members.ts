@@ -16,7 +16,7 @@ export function membersRouter(db: DB): Router {
   r.get('/', requirePermission(false), async (req: Request, res: Response) => {
     const tenantId = tenantIdOf(req);
     const rows = await db.prepare(
-      "SELECT id, name, phone, company, title, level, status, created_at FROM members WHERE tenant_id = ? AND status != 'removed' ORDER BY created_at DESC"
+      "SELECT id, name, phone, company, title, level, status, card_public, created_at FROM members WHERE tenant_id = ? AND status != 'removed' ORDER BY created_at DESC"
     ).all(tenantId);
     res.json(rows);
   });

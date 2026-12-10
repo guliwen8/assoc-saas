@@ -5,14 +5,18 @@ import Portal from './pages/Portal';
 import Bills from './pages/Bills';
 import Activities from './pages/Activities';
 import Apply from './pages/Apply';
+import Card from './pages/Card';
+import Messages from './pages/Messages';
 import { page, tabItem, tabItemActive, tabs } from './theme';
 
-type Tab = 'portal' | 'bills' | 'activities' | 'apply';
+type Tab = 'portal' | 'bills' | 'activities' | 'card' | 'messages' | 'apply';
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'portal', label: '协会主页' },
   { key: 'bills', label: '我的会费' },
   { key: 'activities', label: '活动报名' },
+  { key: 'card', label: '我的名片' },
+  { key: 'messages', label: '消息' },
   { key: 'apply', label: '申请入会' },
 ];
 
@@ -46,6 +50,8 @@ export default function App() {
       {tab === 'portal' && <Portal tenantId={tid} />}
       {tab === 'bills' && <Bills />}
       {tab === 'activities' && <Activities />}
+      {tab === 'card' && <Card />}
+      {tab === 'messages' && <Messages />}
       {tab === 'apply' && <Apply tenantId={tid} />}
 
       <nav style={tabs}>

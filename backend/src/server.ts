@@ -11,8 +11,11 @@ import { wxRouter } from './routes/auth/wx';
 import { requireTenantContext } from './middleware/tenant';
 import { tenantsRouter } from './routes/admin/tenants';
 import { membersRouter } from './routes/members';
+import { memberCardRouter } from './routes/member-card';
+import { msgCenterRouter } from './routes/msg-center';
 import { billingRouter } from './routes/billing';
 import { paymentCodeRouter } from './routes/payment-code';
+import { billingExportRouter } from './routes/billing-export';
 import { notificationsRouter } from './routes/notifications';
 import { dashboardRouter } from './routes/dashboard';
 import { activitiesRouter } from './routes/activities';
@@ -58,9 +61,14 @@ app.use('/api', requireTenantContext(db));
 app.use('/api/tenants', tenantsRouter(db));
 // 会员台账（identity 模块）
 app.use('/api/members', membersRouter(db));
+// 会员名片（identity 扩展：wx 编辑/公开浏览/秘书处开关）
+app.use('/api/members', memberCardRouter(db));
+// 消息中心（notifications 扩展：会员端消息列表/已读/未读数）
+app.use('/api/msg', msgCenterRouter(db));
 // 会费收缴（billing 模块）
 app.use('/api/billing', billingRouter(db));
 app.use('/api/billing', paymentCodeRouter(db));
+app.use('/api/billing', billingExportRouter(db));
 // 消息通知（notifications 模块）
 app.use('/api/notifications', notificationsRouter(db));
 // 数据看板（dashboard 模块）

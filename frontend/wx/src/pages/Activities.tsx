@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
 import { api, errText, type MyActivity } from '../api';
-import { btn, btnGhost, card, errText as errStyle, h1, h2, okText, page } from '../theme';
+import { btn, btnGhost, card, errText as errStyle, h1, okText, page } from '../theme';
+import Photos from './Photos';
 
-/** 活动列表：报名 / 取消报名 */
+/** 活动列表：报名 / 取消报名 / 照片回顾 */
 export default function Activities() {
   const [rows, setRows] = useState<MyActivity[]>([]);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [viewingPhotos, setViewingPhotos] = useState<string | null>(null);
+
+  if (viewingPhotos) {
+    return <Photos activityId={viewingPhotos} onBack={() => setViewingPhotos(null)} />;
+  }
 
   async function load() {
     try {
@@ -72,6 +78,9 @@ export default function Activities() {
                 {full ? '名额已满' : '立即报名'}
               </button>
             )}
+            <button style={{ ...btnGhost, marginTop: 8 }} onClick={() => setViewingPhotos(a.id)}>
+              照片回顾
+            </button>
           </div>
         );
       })}
